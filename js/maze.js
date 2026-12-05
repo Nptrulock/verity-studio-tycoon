@@ -55,8 +55,9 @@ M.open = function (G, UI) {
   let raf = 0, last = performance.now();
   const draw = now => {
     if (!st) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; st.t += dt;
-    const dpr = window.devicePixelRatio || 1; if (cv.width !== cv.clientWidth * dpr) { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const L = layout(); const cs = L.cs;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); const bw = Math.round(cv.clientWidth * dpr), bh = Math.round(cv.clientHeight * dpr); if (cv.width !== bw) cv.width = bw; if (cv.height !== bh) cv.height = bh; // keep the bitmap the same shape as its box
+    const L = layout(); const cs = L.cs; if (!(cs > 2)) { raf = requestAnimationFrame(draw); return; } // overlay not laid out yet
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const hue = (260 + Math.sin(st.t * 0.3) * 40);
     const g = ctx.createLinearGradient(0, 0, L.W, L.H); g.addColorStop(0, `hsl(${hue},45%,18%)`); g.addColorStop(1, `hsl(${hue + 40},50%,12%)`); ctx.fillStyle = g; ctx.fillRect(0, 0, L.W, L.H);
     // checker floor that slowly breathes (surreal)

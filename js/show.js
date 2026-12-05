@@ -29,8 +29,9 @@ SH.open = function (G, UI, done) {
   const flakes = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 2 + 1 }));
   const draw = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt;
-    const dpr = window.devicePixelRatio || 1; if (cv.width !== cv.clientWidth * dpr) { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const W = cv.clientWidth, H = cv.clientHeight;
+    const dpr = Math.min(2, window.devicePixelRatio || 1); const bw = Math.max(1, Math.round(cv.clientWidth * dpr)), bh = Math.max(1, Math.round(cv.clientHeight * dpr)); if (cv.width !== bw) cv.width = bw; if (cv.height !== bh) cv.height = bh;
+    const W = cv.clientWidth, H = cv.clientHeight; if (W < 40 || H < 40) { raf = requestAnimationFrame(draw); return; } // not laid out yet
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // backdrop (Belding-style painted drop)
     const bg = ctx.createLinearGradient(0, 0, 0, H * 0.7);
     const pal = { nut: ['#1d2a5a', '#6a3d8f'], snow: ['#0f3d2a', '#3f7a52'], sea: ['#0d3b66', '#2a8fbd'], sun: ['#ff9a5a', '#ffd36a'] }[se.decor];
