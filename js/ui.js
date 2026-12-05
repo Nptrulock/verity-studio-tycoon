@@ -14,8 +14,8 @@ UI.fmtTime = fmtTime;
 let W = 0, H = 0, dpr = 1;
 function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
 window.addEventListener('resize', () => { resize(); clampCam(); });
-const WB = { x0: -560, x1: 980, y0: -120, y1: 640 }; // world bounds (px at z=1)
-function fitCam() { const z = Math.min(W / 1060, (H - 90) / 560); UI.cam.z = Math.max(0.5, Math.min(1.6, z)); const c = A.iso(12.5, 6); UI.cam.x = W / 2 - c[0] * UI.cam.z; UI.cam.y = H / 2 + 20 - c[1] * UI.cam.z; }
+const WB = (() => { const E = window.VL.EXTENT; const pts = [[E.x0, E.y0], [E.x1, E.y0], [E.x1, E.y1], [E.x0, E.y1]].map(p => A.iso(p[0], p[1], 0)); return { x0: Math.min(...pts.map(p => p[0])) - 20, x1: Math.max(...pts.map(p => p[0])) + 20, y0: Math.min(...pts.map(p => p[1])) - E.top, y1: Math.max(...pts.map(p => p[1])) + 20 }; })(); // world bounds (px at z=1), from the layout
+function fitCam() { const F = window.VL.CAM; const z = Math.min(W / (F.fit[0] * A.TW / 2), (H - 90) / F.fit[1]); UI.cam.z = Math.max(0.35, Math.min(1.6, z)); const c = A.iso(F.center[0], F.center[1]); UI.cam.x = W / 2 - c[0] * UI.cam.z; UI.cam.y = H / 2 + 20 - c[1] * UI.cam.z; }
 function clampCam() { const z = UI.cam.z; const minX = W - WB.x1 * z - 40, maxX = -WB.x0 * z + 40, minY = H - WB.y1 * z - 40, maxY = -WB.y0 * z + 60; UI.cam.x = Math.max(Math.min(minX, maxX), Math.min(Math.max(minX, maxX), UI.cam.x)); UI.cam.y = Math.max(Math.min(minY, maxY), Math.min(Math.max(minY, maxY), UI.cam.y)); }
 const toScreen = (gx, gy, h) => { const p = A.iso(gx, gy, h); return [p[0] * UI.cam.z + UI.cam.x, p[1] * UI.cam.z + UI.cam.y]; };
 UI.toScreen = toScreen;
@@ -38,7 +38,7 @@ cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; pt
 const up = e => { const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (had && !moved && ptrs.size === 0 && drag) tap(e.clientX, e.clientY); if (ptrs.size === 0) drag = null; };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, UI.cam.z * (e.deltaY < 0 ? 1.1 : 0.9)); }, { passive: false });
-function zoomAt(mx, my, z, base) { z = Math.max(0.45, Math.min(2.4, z)); const b = base || { cx: UI.cam.x, cy: UI.cam.y, z: UI.cam.z, mx, my }; const wx = (b.mx - b.cx) / b.z, wy = (b.my - b.cy) / b.z; UI.cam.z = z; UI.cam.x = mx - wx * z; UI.cam.y = my - wy * z; clampCam(); }
+function zoomAt(mx, my, z, base) { z = Math.max(0.35, Math.min(3, z)); const b = base || { cx: UI.cam.x, cy: UI.cam.y, z: UI.cam.z, mx, my }; const wx = (b.mx - b.cx) / b.z, wy = (b.my - b.cy) / b.z; UI.cam.z = z; UI.cam.x = mx - wx * z; UI.cam.y = my - wy * z; clampCam(); }
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 function tap(x, y) {
@@ -157,7 +157,7 @@ function openBuild() {
   openSheet(() => {
     const S = G.S; let h = `<h2>🔨 Build & Upgrade</h2><p class="s">Tap a glowing <b style="color:#2fbf63">+</b> spot in the studio to build. Tap a built thing to upgrade it (5 tiers each). Upgrade arrows stay on while Build mode is on.</p>`;
     for (const r in D.LOCKS) if (!S.unlocked[r]) { const L = D.LOCKS[r]; h += `<div class="row"><span style="font-size:22px">🔒</span><div class="grow"><div class="t">${D.ROOMS[r].name}</div><div class="s">${L.stars ? 'Needs studio level ★' + (L.stars + 1) + ' · ' : ''}Unlock to add more rooms</div></div><button class="btn" data-unlock="${r}" ${S.cash >= L.cost && G.stars() >= L.stars ? '' : 'disabled'}>$${G.fmt(L.cost)}</button></div>`; }
-    const rooms = ['out', 'lobby', 'studioA', 'studioB', 'hall', 'changing', 'lounge', 'restroom', 'storage', 'office', 'elec', 'mech'];
+    const rooms = ['out', 'lobby', 'studioA', 'studioB', 'hall', 'changing', 'lounge', 'restroom', 'storage', 'elec', 'mech'];
     rooms.forEach(r => { if (!S.unlocked[r]) return; const its = D.ITEMS.filter(i => i.room === r); if (!its.length) return;
       h += `<h4>${D.ROOM_NUM[r] ? D.ROOM_NUM[r] + ' · ' : ''}${D.ROOMS[r].name}</h4>`;
       its.forEach(it => { const t = G.tier(it.id); const c = G.costOf(it.id); h += `<div class="row ${t ? '' : 'off'}"><div class="grow"><div class="t">${esc(it.name)} <span style="color:#f4a81c">${'★'.repeat(t)}${'☆'.repeat(5 - t)}</span></div><div class="s">${t ? esc(it.tiers[t - 1]) : 'Empty spot'}${c ? ' → <b>' + esc(it.tiers[t]) + '</b>' : ''} · ${esc(Object.keys(it.eff).map(k => EFF_NAME[k]).join(', '))}</div></div>${c ? `<button class="btn" data-build="${it.id}" ${G.canBuild(it.id) ? '' : 'disabled'}>$${G.fmt(c.cash)}${c.glitter ? ' +✨' + c.glitter : ''}</button>` : '<b style="color:#1e8a48">MAX</b>'}</div>`; });
@@ -334,8 +334,8 @@ function goalTarget() {
   const it = id => { const i = D.ITEM[id]; return [i.x, i.y, 40]; };
   switch (g.id) {
     case 'kiosk': return it('kiosk1'); case 'barre': return it('barreA1'); case 'glitter': return it('sign');
-    case 'couch': return S.unlocked.lounge ? it('couch') : [11.5, 1.5, 30];
-    case 'maze': return S.unlocked.storage ? [D.MAZE_DOOR.x, D.MAZE_DOOR.y, 70] : [20, 1.5, 30];
+    case 'couch': { const r = D.ROOMS.lounge.r; return S.unlocked.lounge ? it('couch') : [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 30]; }
+    case 'maze': { const r = D.ROOMS.storage.r; return S.unlocked.storage ? [D.MAZE_DOOR.x, D.MAZE_DOOR.y, 70] : [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 30]; }
     case 'enroll3': { const a = G.chars.find(c => c.type === 'app' && !c.path.length); return a ? [a.x, a.y, 60] : null; }
   }
   return null;
@@ -367,10 +367,10 @@ function draw(S, t) {
   { const empt = D.ITEMS.filter(it => S.unlocked[it.room] && !G.tier(it.id)); const faint = new Set(empt.filter(it => !G.canBuild(it.id)).sort((a, b) => G.costOf(a.id).cash - G.costOf(b.id).cash).slice(0, 4).map(i => i.id));
     for (const it of empt) { const can = G.canBuild(it.id); if (UI.buildMode || can || faint.has(it.id) || UI.sel === it.id) A.drawSpot(ctx, it, z, t, can); } }
   // maze door (glows)
-  if (S.unlocked.storage) { const [sx, sy] = A.iso(D.MAZE_DOOR.x, D.MAZE_DOOR.y, 0); ctx.fillStyle = `hsl(${(t * 60) % 360},70%,60%)`; A.wallRect(ctx, 'n', 0.02, D.MAZE_DOOR.x - 0.45, D.MAZE_DOOR.x + 0.45, 0, 54, ctx.fillStyle, '#3b2346'); A.emoji(ctx, '❓', D.MAZE_DOOR.x, 0.02, 62 + Math.sin(t * 3) * 3, 16); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; const p = A.iso(D.MAZE_DOOR.x, 0.02, 28); ctx.fillText('DO NOT', p[0], p[1] - 4); ctx.fillText('ENTER?', p[0], p[1] + 6); }
+  if (S.unlocked.storage) { const MD = D.MAZE_DOOR; const at = MD.axis === 'w' ? [MD.c, MD.a] : [MD.a, MD.c]; ctx.fillStyle = `hsl(${(t * 60) % 360},70%,60%)`; A.wallRect(ctx, MD.axis, MD.c, MD.a - 0.45, MD.a + 0.45, 0, 54, ctx.fillStyle, '#3b2346'); A.emoji(ctx, '❓', at[0], at[1], 62 + Math.sin(t * 3) * 3, 16); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; const p = A.iso(at[0], at[1], 28); ctx.fillText('DO NOT', p[0], p[1] - 4); ctx.fillText('ENTER?', p[0], p[1] + 6); }
   // sorted items + characters
   const list = [];
-  for (const it of D.ITEMS) { const tier = G.tier(it.id); if (!tier || !S.unlocked[it.room] || it.art === 'floor') continue; list.push({ d: it.x + it.y - (it.wall ? 1 : 0) + (it.art === 'lights' ? 20 : 0), it, tier }); }
+  for (const it of D.ITEMS) { const tier = G.tier(it.id); if (!tier || !S.unlocked[it.room] || it.art === 'floor') continue; list.push({ d: it.wall && it.room !== 'out' ? -100 + it.x + it.y : it.x + it.y + (it.art === 'lights' ? 40 : 0), it, tier }); }
   for (const c of G.chars) if (!c.hidden) list.push({ d: c.x + c.y + 0.05, c });
   list.sort((a, b) => a.d - b.d);
   for (const e of list) {
@@ -384,7 +384,7 @@ function draw(S, t) {
   // locked rooms
   for (const r in D.LOCKS) if (!S.unlocked[r]) A.drawLock(ctx, r, S, G, t, S.cash >= D.LOCKS[r].cost && G.stars() >= D.LOCKS[r].stars);
   // room labels (small)
-  if (z > 0.7) { ctx.font = '600 10px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(59,35,70,.55)'; [['studioA', 10.5, 9.6], ['studioB', 20, 9.6], ['lobby', 3, 9.9], ['changing', 8, 2.8], ['lounge', 11.5, 2.85], ['restroom', 14, 2.85], ['hall', 15.5, 4.85], ['office', 1.5, 2.8]].forEach(([r, x, y]) => { if (!S.unlocked[r]) return; const p = A.iso(x, y, 0); ctx.fillText(D.ROOMS[r].name, p[0], p[1]); }); }
+  if (z > 0.7) { ctx.font = '600 10px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(59,35,70,.55)'; Object.entries(D.LABELS).map(([r, p]) => [r, p[0], p[1]]).forEach(([r, x, y]) => { if (!S.unlocked[r]) return; const p = A.iso(x, y, 0); ctx.fillText(D.ROOMS[r].name, p[0], p[1]); }); }
   // fx
   for (const f of G.fx) {
     const k = f.t / f.life;

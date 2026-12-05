@@ -90,7 +90,7 @@ def core(pg, tag, shots=True):
     for e in evs: pg.evaluate(f"VG.fix('{e}')")
     rec(f'{tag}: breakdowns can be fixed and the sign goes back up', pg.evaluate("VG.S.events.length===0 && !!VG.S.ach.signfix"))
     # lounge, unlock, card packs
-    pg.evaluate("VG.S.cash+=20000; VG.S.smiles=Math.max(VG.S.smiles,900); ['lounge','studioB','storage','office'].forEach(r=>VG.unlock(r)); ['couch','fridge','snacks','tank','lamp','art','karaoke','footspa'].forEach(i=>{for(let k=0;k<3;k++)VG.build(i)})")
+    pg.evaluate("VG.S.cash+=20000; VG.S.smiles=Math.max(VG.S.smiles,900); ['lounge','studioB','storage'].forEach(r=>VG.unlock(r)); ['couch','fridge','snacks','tank','lamp','art','karaoke','footspa'].forEach(i=>{for(let k=0;k<3;k++)VG.build(i)})")
     rec(f'{tag}: rooms unlock (padlock) and the teacher lounge takes ridiculous upgrades', pg.evaluate("VG.S.unlocked.lounge&&VG.S.unlocked.studioB&&VG.tier('couch')===3"))
     pg.evaluate("VG.S.glitter+=20; VG.S.cash+=5000")
     pg.click('#bCodex'); pg.wait_for_timeout(300)
@@ -147,7 +147,7 @@ def core(pg, tag, shots=True):
 def showcase(pg, tag):
     """A lived-in studio for screenshots: everything unlocked, lots of upgrades, classes running."""
     errs = []; watch(pg, errs); boot(pg)
-    pg.evaluate("""(()=>{ const S=VG.S; S.cash=1e6; S.glitter=200; S.smiles=4000; ['lounge','studioB','storage','office'].forEach(r=>VG.unlock(r));
+    pg.evaluate("""(()=>{ const S=VG.S; S.cash=1e6; S.glitter=200; S.smiles=4000; ['lounge','studioB','storage'].forEach(r=>VG.unlock(r));
       VD.ITEMS.forEach((it,i)=>{ const want = it.lounge ? 3+(i%3) : 2+(i%4); for(let k=VG.tier(it.id);k<want;k++) VG.build(it.id); });
       VG.build('sign'); VG.build('sign'); ['katie','kennedy','harlee'].forEach(t=>VG.hire(t)); VG.autoAssign(true);
       for(let i=0;i<22;i++){ VG.newApplicant(); } S.applicants.slice().forEach(a=>VG.enroll(a.id)); for(let i=0;i<3;i++) VG.newApplicant();
@@ -158,12 +158,18 @@ def showcase(pg, tag):
     sim(pg, 45)
     pg.evaluate("document.querySelectorAll('.toast,.evcard').forEach(e=>e.remove()); VUI.draw()")
     pg.screenshot(path=os.path.join(SHOTS, f'{tag}-showcase-wide.png'))
-    pg.evaluate("VUI.cam.z=1.5; const p=VD; const c=VA.iso(10,5.5); VUI.cam.x=innerWidth/2-c[0]*1.5; VUI.cam.y=innerHeight/2-c[1]*1.5+40; VUI.draw()")
+    pg.evaluate("VUI.cam.z=1.5; const p=VD; const c=VA.iso(4,11.4); VUI.cam.x=innerWidth/2-c[0]*1.5; VUI.cam.y=innerHeight/2-c[1]*1.5+40; VUI.draw()")
     pg.screenshot(path=os.path.join(SHOTS, f'{tag}-showcase-lounge-zoom.png'))
-    pg.evaluate("VUI.cam.z=1.6; const c=VA.iso(4,7.5); VUI.cam.x=innerWidth/2-c[0]*1.6; VUI.cam.y=innerHeight/2-c[1]*1.6+40; VUI.draw()")
+    pg.evaluate("VUI.cam.z=1.6; const c=VA.iso(22,11); VUI.cam.x=innerWidth/2-c[0]*1.6; VUI.cam.y=innerHeight/2-c[1]*1.6+40; VUI.draw()")
     pg.screenshot(path=os.path.join(SHOTS, f'{tag}-showcase-lobby-zoom.png'))
-    pg.evaluate("VUI.cam.z=1.4; const c=VA.iso(18,1.8); VUI.cam.x=innerWidth/2-c[0]*1.4; VUI.cam.y=innerHeight/2-c[1]*1.4+40; VUI.draw()")
+    pg.evaluate("VUI.cam.z=1.4; const c=VA.iso(2.6,6); VUI.cam.x=innerWidth/2-c[0]*1.4; VUI.cam.y=innerHeight/2-c[1]*1.4+40; VUI.draw()")
     pg.screenshot(path=os.path.join(SHOTS, f'{tag}-showcase-storage-zoom.png'))
+    pg.evaluate("VUI.cam.z=1.3; const c=VA.iso(32.8,6.5); VUI.cam.x=innerWidth/2-c[0]*1.3; VUI.cam.y=innerHeight/2-c[1]*1.3+90; VUI.draw()")
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-showcase-storefront-zoom.png'))
+    pg.evaluate("VUI.cam.z=2.4; const c=VA.iso(20,12.9); VUI.cam.x=innerWidth/2-c[0]*2.4; VUI.cam.y=innerHeight/2-c[1]*2.4+60; VUI.draw()")
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-showcase-mural-zoom.png'))
+    pg.evaluate("VUI.cam.z=1.3; const c=VA.iso(10.5,9.5); VUI.cam.x=innerWidth/2-c[0]*1.3; VUI.cam.y=innerHeight/2-c[1]*1.3+40; VUI.draw()")
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-showcase-studioB-hall.png'))
     rec(f'{tag}: showcase studio renders with no errors', not errs, errs)
 
 def econ(pg, tag):

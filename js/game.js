@@ -237,7 +237,7 @@ G.sticker = function (sid) { const st = S.students.find(s => s.id === sid); if (
 // ---------- walk graph ----------
 const ADJ = {}; D.EDGES.forEach(([a, b]) => { (ADJ[a] = ADJ[a] || []).push(b); (ADJ[b] = ADJ[b] || []).push(a); });
 function nearestNode(x, y) { let best = null, bd = 1e9; for (const k in D.NODES) { const [nx, ny] = D.NODES[k]; const d = (nx - x) ** 2 + (ny - y) ** 2; if (d < bd) { bd = d; best = k; } } return best; }
-function roomAt(x, y) { for (const k of ['studioA', 'studioB', 'hall', 'lobby', 'office', 'elec', 'mech', 'changing', 'lounge', 'restroom', 'storage']) { const r = D.ROOMS[k].r; if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return k; } return 'out'; }
+function roomAt(x, y) { for (const k of Object.keys(D.ROOMS)) { if (k !== 'out' && D.inRoom(k, x, y)) return k; } return 'out'; }
 G.roomAt = roomAt;
 function nodePath(a, b) { const prev = { [a]: null }; const q = [a]; while (q.length) { const n = q.shift(); if (n === b) break; for (const m of ADJ[n] || []) if (!(m in prev)) { prev[m] = n; q.push(m); } } const p = []; let n = b; while (n) { p.unshift(n); n = prev[n]; } return p; }
 function walkTo(ch, room, pt, done) {
@@ -260,7 +260,7 @@ let cid = 0;
 function mk(type, ref, look, x, y) { const c = { id: ++cid, type, ref, look, x, y, path: [], speed: rnd(1.4, 1.9), dir: 1, ph: Math.random() * 6, bubble: null, bt: 0 }; G.chars.push(c); return c; }
 function spawnApplicant(st) {
   const c = mk('app', st.id, st.look, D.NODES.OUT[0] + rnd(-1, 1), D.NODES.OUT[1]);
-  const spots = [[0.7, 9.7], [1.4, 9.75], [0.65, 8.7], [1.9, 9.7], [0.9, 7.9], [0.6, 7.3]];
+  const spots = D.SPOTS.applicants;
   const used = G.chars.filter(o => o.type === 'app' && o !== c).length;
   const p = spots[used % spots.length];
   walkTo(c, 'lobby', [p[0] + rnd(-0.1, 0.1), p[1]], () => { c.bubble = pick(['Hi! Can I sign up?', 'Do you have ' + st.want + '?', 'Is this the ballet place?', 'I want to dance!']); c.bt = 3; c.wait = true; });
@@ -270,7 +270,7 @@ function teacherChar(tid) { return G.chars.find(c => c.type === 'teacher' && c.r
 function ensureTeachers() {
   D.TEACHERS.forEach(t => { if (S.teachers[t.id].hired && !teacherChar(t.id)) { const p = loungeSpot(); const c = mk('teacher', t.id, null, p[0], p[1]); c.speed = 1.8; c.home = true; } });
 }
-function loungeSpot() { if (S.unlocked.lounge) return [rnd(10.6, 12.5), rnd(1.2, 2.3)]; return [rnd(19, 23), rnd(3.6, 4.4)]; }
+function loungeSpot() { const a = S.unlocked.lounge ? D.SPOTS.lounge : D.SPOTS.loungeLocked; return [rnd(a[0], a[1]), rnd(a[2], a[3])]; }
 function goHome(c) { const p = loungeSpot(); walkTo(c, S.unlocked.lounge ? 'lounge' : 'hall', p, () => { c.home = true; }); c.home = false; }
 
 // ---------- day / sessions ----------
@@ -293,10 +293,9 @@ function endDay() {
 }
 G.endDay = endDay;
 function slotPos(room, i) {
-  const A = room === 'studioA';
-  const cols = A ? 6 : 6, x0 = A ? 7.6 : 16.6, dx = A ? 1.15 : 1.15, y0 = 6.5, dy = 0.95;
-  const col = i % cols, row = Math.floor(i / cols) % 4;
-  return [x0 + col * dx + (row % 2) * 0.4, y0 + row * dy];
+  const g = D.SPOTS.slots[room] || D.SPOTS.slots.studioA;
+  const col = i % g.cols, row = Math.floor(i / g.cols) % 4;
+  return [g.x0 + col * g.dx + (row % 2) * 0.4, g.y0 + row * g.dy];
 }
 function spawnArrivals(se) {
   const c = D.CLASS[se.id]; const room = G.roomOf(c);
@@ -309,19 +308,20 @@ function spawnArrivals(se) {
   });
 }
 function queueAt(k) { return G.chars.filter(c => c.q === k.id).sort((a, b) => a.qi - b.qi); }
+function kq(k, i) { const d = D.SPOTS.kioskQueue, g = D.SPOTS.kioskGap + i * D.SPOTS.kioskStep; return [k.x + d[0] * g, k.y + d[1] * g]; }
 function joinQueue(ch) {
   const ks = G.kiosks();
-  if (!ks.length) { ch.q = 'desk'; ch.qi = Date.now() + Math.random(); const n = G.chars.filter(c => c.q === 'desk').length; walkTo(ch, 'lobby', [1.4 + (n % 3) * 0.5, 8.9 + Math.floor(n / 3) * 0.4], () => ch.state = 'queue'); ch.state = 'toq'; return; }
+  if (!ks.length) { ch.q = 'desk'; ch.qi = Date.now() + Math.random(); const n = G.chars.filter(c => c.q === 'desk').length; walkTo(ch, 'lobby', [D.SPOTS.desk.x + (n % 3) * 0.5, D.SPOTS.desk.y + Math.floor(n / 3) * D.SPOTS.desk.row], () => ch.state = 'queue'); ch.state = 'toq'; return; }
   let best = ks[0], bn = 1e9; ks.forEach(k => { const n = queueAt(k).length; if (n < bn) { bn = n; best = k; } });
   ch.q = best.id; ch.qi = Date.now() + Math.random();
-  walkTo(ch, 'lobby', [best.x, best.y + 0.6 + bn * 0.42], () => ch.state = 'queue'); ch.state = 'toq';
+  walkTo(ch, 'lobby', kq(best, bn), () => ch.state = 'queue'); ch.state = 'toq';
 }
 function processQueues(gm) {
   const ks = G.kiosks(); const groups = ks.map(k => ({ id: k.id, x: k.x, y: k.y, tier: G.tier(k.id) }));
-  if (!ks.length) groups.push({ id: 'desk', x: 1.2, y: 9.2, tier: 0.4 });
+  if (!ks.length) groups.push({ id: 'desk', x: D.SPOTS.desk.x, y: D.SPOTS.desk.y, tier: 0.4, desk: true });
   groups.forEach(k => {
     const q = G.chars.filter(c => c.q === k.id).sort((a, b) => a.qi - b.qi);
-    q.forEach((c, i) => { if (c.state === 'queue' && !c.path.length) { const tx = k.x, ty = k.y + 0.6 + i * 0.42; if (Math.abs(c.y - ty) > 0.05) c.path = [[tx, ty]]; } });
+    q.forEach((c, i) => { if (c.state === 'queue' && !c.path.length) { const [tx, ty] = k.desk ? [k.x + (i % 3) * 0.5, k.y + Math.floor(i / 3) * D.SPOTS.desk.row] : kq(k, i); if (Math.abs(c.y - ty) + Math.abs(c.x - tx) > 0.05) c.path = [[tx, ty]]; } });
     const f = q[0]; if (!f || f.state !== 'queue') return;
     f.ct = (f.ct || 0) + gm;
     if (f.ct >= G.checkinTime(Math.max(1, k.tier))) {
@@ -335,7 +335,7 @@ function processQueues(gm) {
         if (broken('kiosk') && Math.random() < 0.5) { f.bubble = pick(['It called me Sugar Plum!', 'Bonjour?', 'The kiosk winked at me.']); f.bt = 2; }
       }
       const room = f.room; const p = slotPos(room, f.slot);
-      if (Math.random() < 0.35) walkTo(f, 'changing', [rnd(6.8, 9.2), rnd(1, 2.2)], () => { f.wait2 = 2; f.after = () => walkTo(f, room, p, () => { f.state = 'inclass'; }); });
+      if (Math.random() < 0.35) walkTo(f, 'changing', [rnd(D.SPOTS.changing[0], D.SPOTS.changing[1]), rnd(D.SPOTS.changing[2], D.SPOTS.changing[3])], () => { f.wait2 = 2; f.after = () => walkTo(f, room, p, () => { f.state = 'inclass'; }); });
       else walkTo(f, room, p, () => { f.state = 'inclass'; });
     }
   });
@@ -350,7 +350,7 @@ function sessionTick(gm) {
     }
     if (se.st === 'arrive' && t >= c.start - 6 && !se.tsent) {
       se.tsent = true; const tid = S.classes[c.id].teacher;
-      if (tid && S.teachers[tid].hired) { const ch = teacherChar(tid); if (ch) { ch.home = false; ch.session = se.id; walkTo(ch, room, c.room === 'A' ? [10.5, 5.95] : [20, 5.95], () => { ch.state = 'teach'; }); } }
+      if (tid && S.teachers[tid].hired) { const ch = teacherChar(tid); if (ch) { ch.home = false; ch.session = se.id; walkTo(ch, room, D.SPOTS.teach[c.room].slice(), () => { ch.state = 'teach'; }); } }
     }
     if (se.st === 'arrive' && t >= c.start) {
       const tid = S.classes[c.id].teacher;
@@ -371,7 +371,7 @@ function sessionTick(gm) {
 function finishSession(se) {
   const c = D.CLASS[se.id]; const tid = S.classes[c.id].teacher; const e = G.eff();
   const q = G.quality(c, tid); se.st = 'done';
-  let total = 0; const room = G.roomOf(c); const ctr = c.room === 'A' ? [10.5, 7.4] : [20, 7.4];
+  let total = 0; const room = G.roomOf(c); const ctr = D.SPOTS.center[c.room];
   const present = S.students.filter(s => se.ci && se.ci[s.id]);
   present.forEach(st => {
     const late = se.late[st.id];
@@ -647,13 +647,12 @@ G.tick = function (dt) {
 };
 function parentSeat() {
   const seats = [];
-  if (G.tier('white_chairs')) for (let i = 0; i < 2 + G.tier('white_chairs'); i++) seats.push([0.75, 4.6 + i * 0.7]);
-  if (G.tier('teal_chairs')) for (let i = 0; i < 2 + G.tier('teal_chairs'); i++) seats.push([5.2, 4.8 + i * 0.7]);
-  if (G.tier('hbench')) seats.push([20.5, 3.8], [21.2, 3.8]);
+  ['white_chairs', 'teal_chairs'].forEach(id => { const sd = D.SEATS[id]; if (G.tier(id)) for (let i = 0; i < 2 + G.tier(id); i++) seats.push([sd.from[0] + i * sd.step[0], sd.from[1] + i * sd.step[1]]); });
+  if (G.tier('hbench')) D.SEATS.hbench.forEach(p => seats.push(p.slice()));
   const used = G.chars.filter(c => c.type === 'parent' && c.seat).map(c => c.seat.join());
   const free = seats.filter(s => !used.includes(s.join()));
   if (free.length) { const s = pick(free); return s; }
-  return [rnd(1.5, 4.5), rnd(4.4, 6.5)];
+  const a = D.SPOTS.parentsAny; return [rnd(a[0], a[1]), rnd(a[2], a[3])];
 }
 
 // ---------- save / load ----------

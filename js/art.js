@@ -32,85 +32,174 @@ function wallRect(ctx, axis, c, a0, a1, h0, h1, fill, stroke) { // axis 'n' = pl
 A.wallRect = wallRect;
 function flower(ctx, x, y, r, col) { ctx.fillStyle = col; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8, r * 0.7, r * 0.55, a, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, 7); ctx.fill(); }
 
-// ---------- static layer: ground, street, floors, walls ----------
+// ---------- painting onto a wall plane (sign, mural, decals): local px box -> wall ----------
+// 'w' plane x=c is read from +x (the street side / camera): local left = high y. 'n' plane y=c: local left = low x.
+function onWall(ctx, axis, c, a0, a1, h0, h1, W, H, fn) {
+  ctx.save();
+  if (axis === 'w') { const o = P(c, a1, h1); ctx.transform((a1 - a0) * TW / 2 / W, -(a1 - a0) * TH / 2 / W, 0, (h1 - h0) / H, o[0], o[1]); }
+  else { const o = P(a0, c, h1); ctx.transform((a1 - a0) * TW / 2 / W, (a1 - a0) * TH / 2 / W, 0, (h1 - h0) / H, o[0], o[1]); }
+  fn(ctx, W, H); ctx.restore();
+}
+A.onWall = onWall;
+// simple dancer silhouettes (no likeness): poses for the sign and window decals
+function dancer(ctx, x, y, s, pose, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.4;
+  const ln = (pts) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
+  if (pose === 'leap') { ctx.beginPath(); ctx.arc(2, -16, 2.6, 0, 7); ctx.fill(); ln([[1, -13], [-1, -4]]); ln([[-1, -4], [-12, -6], [-17, -3]]); ln([[-1, -4], [9, -1], [15, -6]]); ln([[0, -11], [-8, -17], [-12, -20]]); ln([[0, -11], [8, -16], [13, -19]]); }
+  else if (pose === 'arabesque') { ctx.beginPath(); ctx.arc(-3, -18, 2.6, 0, 7); ctx.fill(); ln([[-2, -15], [0, -7]]); ln([[0, -7], [0, 4]]); ln([[0, -7], [12, -10], [17, -12]]); ln([[-1, -13], [-10, -15]]); ln([[-1, -13], [6, -19], [10, -22]]); }
+  else { ctx.beginPath(); ctx.arc(-4, -12, 2.6, 0, 7); ctx.fill(); ln([[-3, -9], [0, -2]]); ln([[0, -2], [8, -2], [9, 4]]); ln([[0, -2], [-6, 3], [-12, 4]]); ln([[-2, -7], [-9, -14], [-11, -19]]); ln([[-2, -7], [5, -10]]); }
+  ctx.restore();
+}
+A.dancer = dancer;
+const imgCache = {};
+function offscreen(key, W, H, fn) { if (imgCache[key]) return imgCache[key]; const c = document.createElement('canvas'); c.width = W; c.height = H; fn(c.getContext('2d'), W, H); imgCache[key] = c; return c; }
+
+// ---------- static layer: ground, front strip, floors, walls (all from window.VL) ----------
 A.drawStatic = function (ctx, S, G) {
-  const night = false;
-  // lawn/lot around building
-  poly(ctx, [P(-3, -3), P(28, -3), P(28, 15), P(-3, 15)], '#bfe3a8');
-  // parking / street
-  poly(ctx, [P(-3, 12), P(28, 12), P(28, 15), P(-3, 15)], '#6f7480');
-  for (let x = -2; x < 28; x += 2) poly(ctx, [P(x, 13.42), P(x + 1, 13.42), P(x + 1, 13.58), P(x, 13.58)], '#f3e27a');
-  for (let i = 0; i < 6; i++) poly(ctx, [P(4 + i * 0.4, 12.05), P(4.25 + i * 0.4, 12.05), P(4.25 + i * 0.4, 14.95), P(4 + i * 0.4, 14.95)], '#f4f4f4');
-  // sidewalk
-  poly(ctx, [P(-1, 10), P(26, 10), P(26, 12), P(-1, 12)], '#e6e0d5', 'rgba(0,0,0,.08)');
-  for (let x = 0; x < 26; x += 2) { const a = P(x, 10), b = P(x, 12); ctx.strokeStyle = 'rgba(0,0,0,.07)'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-  // next door: GQT Ada-Lowell 5 hint
-  poly(ctx, [P(25.2, 0), P(28, 0), P(28, 10), P(25.2, 10)], '#d8cbb5');
+  const L = window.VL, F = L.FRONT, WL = L.WALL;
+  const rect = (r, fill, stroke) => poly(ctx, [P(r[0], r[1]), P(r[2], r[1]), P(r[2], r[3]), P(r[0], r[3])], fill, stroke);
+  // neighbors (existing tenant spaces) along both long walls
+  F.neighbors.forEach(r => { rect(r, '#d8cfc0'); for (let x = r[0] + 1; x < r[2]; x += 1.2) { const a = P(x, r[1]), b = P(x + 1, r[3]); ctx.strokeStyle = 'rgba(0,0,0,.06)'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } });
+  { const lb = F.neighbors[0]; const p = P((lb[0] + lb[2]) / 2, (lb[1] + lb[3]) / 2); ctx.fillStyle = 'rgba(80,70,60,.45)'; ctx.font = '600 10px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('existing tenant space', p[0], p[1] + 3); }
+  // front strip: covered walkway, sidewalk (+hopscotch), parking lot, W Main St
+  const yA = F.neighbors[1][1], yB = F.neighbors[0][3];
+  rect([F.walkway[0], yA, F.walkway[1], yB], '#dcd6cc', 'rgba(0,0,0,.08)');
+  rect([F.sidewalk[0], yA, F.sidewalk[1], yB], '#e9e4da', 'rgba(0,0,0,.08)');
+  for (let y = yA + 1; y < yB; y += 1.5) { const a = P(F.sidewalk[0], y), b = P(F.sidewalk[1], y); ctx.strokeStyle = 'rgba(0,0,0,.07)'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  { const [hx, hy] = F.hopscotch; const cols = ['#ff9ecb', '#7fd0ff', '#ffe07f', '#9be38f', '#c9a0ff']; for (let i = 0; i < 6; i++) { const yy = hy + i * 0.5, w = (i % 3 === 1) ? 0.5 : 0.25; poly(ctx, [P(hx + 0.35 - w, yy), P(hx + 0.35 + w, yy), P(hx + 0.35 + w, yy + 0.45), P(hx + 0.35 - w, yy + 0.45)], null, cols[i % 5], 1.6); } }
+  rect([F.lot[0], yA, F.lot[1], yB], '#7d828c');
+  for (let y = yA; y <= yB; y += F.stalls.step) { const a = P(F.stalls.x0, y), b = P(F.stalls.x1, y); ctx.strokeStyle = '#f4f4f4'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  rect([F.street[0], yA, F.street[1], yB], '#5f646e');
+  const mid = (F.street[0] + F.street[1]) / 2; for (let y = yA; y < yB; y += 1.4) poly(ctx, [P(mid - 0.06, y), P(mid + 0.06, y), P(mid + 0.06, y + 0.7), P(mid - 0.06, y + 0.7)], '#f3e27a');
+  for (let i = 0; i < 6; i++) { const y = F.crosswalk[0] + i * (F.crosswalk[1] - F.crosswalk[0]) / 6; poly(ctx, [P(F.street[0] + 0.1, y), P(F.street[1] - 0.1, y), P(F.street[1] - 0.1, y + 0.14), P(F.street[0] + 0.1, y + 0.14)], '#f4f4f4'); }
+  { const p = P(F.street[1] - 0.5, (yA + yB) / 2 + 3); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = 'bold 12px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('W MAIN ST', p[0], p[1]); }
   // floors
   const sealed = '#c9c3b8';
   D.ROOM_ORDER.forEach(k => {
-    if (k === 'out') return; const R = D.ROOMS[k]; const [x0, y0, x1, y1] = R.r;
-    let col = sealed;
-    if (R.floor === 'wood') col = '#dcbb8c';
-    if (R.floor === 'tile') col = '#eef4f4';
-    if (k === 'studioA') col = G.tier('marleyA') ? '#8e9096' : sealed;
-    if (k === 'studioB') col = G.tier('marleyB') ? '#cfcac0' : sealed;
-    if (k === 'lounge' && G.tier('couch') >= 3) col = '#c89ad8';
-    if (k === 'storage') col = '#a99cbc';
-    poly(ctx, [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)], col);
-    ctx.save(); ctx.beginPath(); [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)].forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.clip();
-    ctx.lineWidth = 1;
-    if (R.floor === 'wood') { ctx.strokeStyle = 'rgba(120,80,40,.18)'; for (let y = y0; y <= y1; y += 0.34) { const a = P(x0, y), b = P(x1, y); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
-    if (R.floor === 'tile') { ctx.strokeStyle = 'rgba(60,120,120,.25)'; for (let x = x0; x <= x1; x += 0.5) { const a = P(x, y0), b = P(x, y1); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } for (let y = y0; y <= y1; y += 0.5) { const a = P(x0, y), b = P(x1, y); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
-    if (k === 'studioA' && G.tier('marleyA')) { ctx.strokeStyle = 'rgba(30,30,40,.35)'; for (let y = y0 + 1; y < y1; y += 1.25) { const a = P(x0, y), b = P(x1, y); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
-    if (k === 'studioB' && G.tier('marleyB')) { ctx.fillStyle = 'rgba(80,80,80,.18)'; for (let i = 0; i < 260; i++) { const p = P(x0 + ((i * 37) % 100) / 10, y0 + ((i * 53) % 50) / 10); ctx.fillRect(p[0], p[1], 1.5, 1.5); } ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1.5; for (let x = x0 + 2; x < x1; x += 2) { const a = P(x, y0), b = P(x, y1); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } for (let y = y0 + 1.25; y < y1; y += 1.25) { const a = P(x0, y), b = P(x1, y); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
-    const mt = k === 'studioA' ? G.tier('marleyA') : k === 'studioB' ? G.tier('marleyB') : 0;
-    if (mt >= 3) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-2000, -2000, 5000, 5000); }
-    if (mt >= 5) { ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 10; i++) { const p = P(x0 + 1 + (i * 1.7) % (x1 - x0 - 1), y0 + 0.7 + (i * 1.3) % (y1 - y0 - 1)); ctx.beginPath(); ctx.ellipse(p[0], p[1], 22, 8, 0, 0, 7); ctx.fill(); } }
-    if (R.floor === 'concrete' && k !== 'storage') { ctx.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 60; i++) { const p = P(x0 + ((i * 41) % 97) / 97 * (x1 - x0), y0 + ((i * 67) % 89) / 89 * (y1 - y0)); ctx.fillRect(p[0], p[1], 2, 1); } }
-    if (k === 'storage') { ctx.fillStyle = 'rgba(255,255,255,.12)'; for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) if ((x + y) % 2 === 0) poly(ctx, [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], 'rgba(255,255,255,.1)'); }
-    ctx.restore();
+    if (k === 'out') return; const R = D.ROOMS[k];
+    [R.r].concat(R.more || []).forEach(([x0, y0, x1, y1]) => {
+      let col = sealed;
+      if (R.floor === 'wood') col = '#dcbb8c';
+      if (R.floor === 'tile') col = '#eef4f4';
+      if (k === 'studioA') col = G.tier('marleyA') ? '#8e9096' : sealed;
+      if (k === 'studioB') col = G.tier('marleyB') ? '#cfcac0' : sealed;
+      if (k === 'lounge' && G.tier('couch') >= 3) col = '#c89ad8';
+      if (k === 'storage') col = '#a99cbc';
+      poly(ctx, [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)], col);
+      ctx.save(); ctx.beginPath(); [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)].forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.clip();
+      ctx.lineWidth = 1;
+      const line = (a, b) => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+      if (R.floor === 'wood') { ctx.strokeStyle = 'rgba(120,80,40,.18)'; for (let y = y0; y <= y1; y += 0.34) line(P(x0, y), P(x1, y)); }
+      if (R.floor === 'tile') { ctx.strokeStyle = 'rgba(60,120,120,.25)'; for (let x = x0; x <= x1; x += 0.5) line(P(x, y0), P(x, y1)); for (let y = y0; y <= y1; y += 0.5) line(P(x0, y), P(x1, y)); }
+      if (k === 'studioA' && G.tier('marleyA')) { ctx.strokeStyle = 'rgba(30,30,40,.35)'; for (let y = 1.25; y < y1; y += 1.25) if (y > y0) line(P(x0, y), P(x1, y)); }
+      if (k === 'studioB' && G.tier('marleyB')) { ctx.fillStyle = 'rgba(80,80,80,.18)'; for (let i = 0; i < 420; i++) { const p = P(x0 + ((i * 37) % 997) / 997 * (x1 - x0), y0 + ((i * 53) % 991) / 991 * (y1 - y0)); ctx.fillRect(p[0], p[1], 1.5, 1.5); } ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1.5; for (let x = x0 + 2; x < x1; x += 2) line(P(x, y0), P(x, y1)); for (let y = y0 + 1.25; y < y1; y += 1.25) line(P(x0, y), P(x1, y)); }
+      const mt = k === 'studioA' ? G.tier('marleyA') : k === 'studioB' ? G.tier('marleyB') : 0;
+      if (mt >= 3) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-4000, -4000, 9000, 9000); }
+      if (mt >= 5) { ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 10; i++) { const p = P(x0 + 1 + (i * 1.7) % Math.max(1, x1 - x0 - 1), y0 + 0.7 + (i * 1.3) % Math.max(1, y1 - y0 - 1)); ctx.beginPath(); ctx.ellipse(p[0], p[1], 22, 8, 0, 0, 7); ctx.fill(); } }
+      if (R.floor === 'concrete' && k !== 'storage') { ctx.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 40; i++) { const p = P(x0 + ((i * 41) % 97) / 97 * (x1 - x0), y0 + ((i * 67) % 89) / 89 * (y1 - y0)); ctx.fillRect(p[0], p[1], 2, 1); } }
+      if (k === 'storage') { for (let x = Math.floor(x0); x < x1; x++) for (let y = Math.floor(y0); y < y1; y++) if ((x + y) % 2 === 0) poly(ctx, [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], 'rgba(255,255,255,.1)'); }
+      ctx.restore();
+    });
   });
-  // walls: tall back walls (y=0 / x=0), low cutaway walls inside
-  const tall = 78, low = 14;
-  const wallSeg = (axis, c, a0, a1, h, col) => { wallRect(ctx, axis, c, a0, a1, 0, h, axis === 'n' ? col : shade(col, -0.12)); const t = axis === 'n' ? [P(a0, c, h), P(a1, c, h), P(a1, c - 0.12, h), P(a0, c - 0.12, h)] : [P(c, a0, h), P(c, a1, h), P(c - 0.12, a1, h), P(c - 0.12, a0, h)]; poly(ctx, t, '#d7b98a'); };
-  D.ROOM_ORDER.forEach(k => {
-    if (k === 'out') return; const R = D.ROOMS[k]; const [x0, y0, x1, y1] = R.r;
-    wallSeg('n', y0, x0, x1, y0 === 0 ? tall : low, R.wall);
-    wallSeg('w', x0, y0, y1, x0 === 0 ? tall : low, R.wall);
-  });
-  // ceiling hints on the back wall: black truss strip + round duct (Studio A look)
-  wallRect(ctx, 'n', 0, 6, 25, tall - 12, tall, '#2b2b30');
-  ctx.strokeStyle = '#b9bec7'; ctx.lineWidth = 7; ctx.beginPath(); const d0 = P(6.2, 0, tall - 6), d1 = P(25, 0, tall - 6); ctx.moveTo(d0[0], d0[1]); ctx.lineTo(d1[0], d1[1]); ctx.stroke();
-  wallRect(ctx, 'w', 0, 0, 10, tall - 10, tall, '#2b2b30');
-  // pine chair rail along the lobby/hall walls
-  ctx.strokeStyle = '#c89a5c'; ctx.lineWidth = 3; ctx.beginPath(); let a = P(0.02, 3, 30), b = P(0.02, 10, 30); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-  // viewing windows: Studio A <- lobby (x=6), Studio B <- hall (y=5)
-  const glass = (axis, c, a0, a1) => { wallRect(ctx, axis, c, a0, a1, low, 46, 'rgba(190,225,240,.35)', '#c89a5c'); for (let s = a0 + 1; s < a1; s += 1.2) { const p0 = axis === 'n' ? P(s, c, low) : P(c, s, low), p1 = axis === 'n' ? P(s, c, 46) : P(c, s, 46); ctx.strokeStyle = '#c89a5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); } };
-  glass('w', 6, 5.4, 9.6); glass('n', 5, 17.4, 24.4);
+  // walls
+  const H = h => h === 'tall' ? WL.tall : h === 'near' ? WL.near : h === 'low' ? WL.low : h;
+  const wallSeg = (w) => { const h = H(w.h), col = (D.ROOMS[w.col] || {}).wall || '#f4f2ee'; ctx.save(); if (w.alpha) ctx.globalAlpha = w.alpha; wallRect(ctx, w.axis, w.c, w.a0, w.a1, 0, h, w.axis === 'n' ? col : shade(col, -0.12)); const t = w.axis === 'n' ? [P(w.a0, w.c, h), P(w.a1, w.c, h), P(w.a1, w.c - 0.12, h), P(w.a0, w.c - 0.12, h)] : [P(w.c, w.a0, h), P(w.c, w.a1, h), P(w.c - 0.12, w.a1, h), P(w.c - 0.12, w.a0, h)]; poly(ctx, t, '#d7b98a'); ctx.restore(); };
+  L.WALLS.forEach(wallSeg);
+  // black open ceiling hint (truss strip) + round silver duct + LED strip on the tall walls
+  L.TRUSS.forEach(t => wallRect(ctx, t.axis, t.c, t.a0, t.a1, WL.tall - 12, WL.tall, '#2b2b30'));
+  L.DUCT.forEach(([x0, y0, x1, y1]) => { ctx.strokeStyle = '#b9bec7'; ctx.lineWidth = 7; ctx.beginPath(); const a = P(x0, y0, WL.tall - 6), b = P(x1, y1, WL.tall - 6); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.strokeStyle = '#fffbe6'; ctx.lineWidth = 1.5; const c = P(x0, y0, WL.tall - 13), d = P(x1, y1, WL.tall - 13); ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke(); });
+  // pine rail
+  L.RAIL.forEach(r => { ctx.strokeStyle = '#c89a5c'; ctx.lineWidth = 3; const a = r.axis === 'n' ? P(r.a0, r.c, r.h) : P(r.c, r.a0, r.h), b = r.axis === 'n' ? P(r.a1, r.c, r.h) : P(r.c, r.a1, r.h); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); });
+  // viewing windows (pine framed)
+  L.WINDOWS.forEach(({ axis, c, a0, a1 }) => { wallRect(ctx, axis, c, a0, a1, WL.low, 46, 'rgba(190,225,240,.35)', '#c89a5c'); for (let s = a0 + 1.2; s < a1; s += 1.4) { const p0 = axis === 'n' ? P(s, c, WL.low) : P(c, s, WL.low), p1 = axis === 'n' ? P(s, c, 46) : P(c, s, 46); ctx.strokeStyle = '#c89a5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); } const t0 = axis === 'n' ? P(a0, c, 46) : P(c, a0, 46), t1 = axis === 'n' ? P(a1, c, 46) : P(c, a1, 46); ctx.strokeStyle = '#c89a5c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(t0[0], t0[1]); ctx.lineTo(t1[0], t1[1]); ctx.stroke(); });
   // doors (pine)
-  const door = (axis, c, a) => wallRect(ctx, axis, c, a - 0.35, a + 0.35, 0, axis === 'n' && c === 0 ? 52 : low + 0.5, '#b98a55', '#8a6238');
-  door('n', 3, 8); door('n', 3, 11.5); door('n', 3, 14); door('n', 3, 16.2); door('n', 5, 7); door('n', 5, 16.2); door('n', 3, 1.5);
-  // storefront glass along the front (lobby + Studio A)
-  wallRect(ctx, 'n', 10, 0, 15, 0, 10, 'rgba(160,210,235,.45)', '#7a6a5a');
-  const fr = P(2.6, 10, 0), fr2 = P(3.4, 10, 0); ctx.fillStyle = '#7a6a5a'; ctx.fillRect(Math.min(fr[0], fr2[0]), fr[1] - 2, Math.abs(fr2[0] - fr[0]), 3);
+  L.DOORS.forEach(d => { wallRect(ctx, d.axis, d.c, d.a - 0.4, d.a + 0.4, 0, d.tall ? 52 : WL.low + 18, '#b98a55', '#8a6238'); if (d.exit) { const p = d.axis === 'n' ? P(d.a, d.c, 58) : P(d.c, d.a, 58); ctx.fillStyle = '#d22'; ctx.fillRect(p[0] - 8, p[1] - 4, 16, 7); ctx.fillStyle = '#fff'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('EXIT', p[0], p[1] + 1.5); } });
+  // class lists + light switch taped up in Studio A between the window and the door
+  L.TAPED.forEach(tp => { [-0.25, 0.25].forEach((o, i) => wallRect(ctx, tp.axis, tp.c, tp.a + o - 0.16, tp.a + o + 0.16, 24 + i * 2, 40 + i * 2, '#ffffff', '#bbb')); wallRect(ctx, tp.axis, tp.c, tp.a + 0.55, tp.a + 0.65, 28, 33, '#f4f4f4', '#999'); });
   // room number plates
-  D.ROOM_ORDER.forEach(k => { const n = D.ROOM_NUM[k]; if (!n) return; const R = D.ROOMS[k].r; const p = P(R[0] + 0.45, R[1] + 0.2, R[1] === 0 ? 60 : 30); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p[0] - 13, p[1] - 8, 26, 14, 4) : ctx.rect(p[0] - 13, p[1] - 8, 26, 14); ctx.fill(); ctx.fillStyle = '#5b3a7a'; ctx.font = 'bold 9px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, p[0], p[1] - 1); });
-  // street lamps
-  [1, 8, 15, 22].forEach(x => { const [sx, sy] = P(x, 12.2); ctx.fillStyle = '#3b3f4a'; ctx.fillRect(sx - 1.5, sy - 70, 3, 70); ctx.fillStyle = '#ffe9a6'; ctx.beginPath(); ctx.arc(sx, sy - 72, 6, 0, 7); ctx.fill(); });
+  D.ROOM_ORDER.forEach(k => { const n = D.ROOM_NUM[k]; if (!n) return; const pl = (window.VL.PLATES || {})[k]; const R = D.ROOMS[k].r; const p = pl ? P(pl[0], pl[1], pl[2]) : P(R[0] + 0.45, R[1] + 0.25, 30); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p[0] - 13, p[1] - 8, 26, 14, 4) : ctx.rect(p[0] - 13, p[1] - 8, 26, 14); ctx.fill(); ctx.fillStyle = '#5b2a8c'; ctx.font = 'bold 9px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, p[0], p[1]); ctx.textBaseline = 'alphabetic'; });
+  // storefront facade on W Main St (cream stucco, red band, dark-framed tinted glass, 2173 transom, brick edge)
+  drawFacade(ctx);
+  // parking-lot lamps
+  F.lamps.forEach(([x, y]) => { const [sx, sy] = P(x, y); ctx.fillStyle = '#3b3f4a'; ctx.fillRect(sx - 1.5, sy - 70, 3, 70); ctx.fillStyle = '#ffe9a6'; ctx.beginPath(); ctx.arc(sx, sy - 72, 6, 0, 7); ctx.fill(); });
 };
+function drawFacade(ctx) {
+  const F = window.VL.FRONT, x = F.x;
+  // brick at the right edge (viewer's right = low y)
+  wallRect(ctx, 'w', x, F.brick[0], F.brick[1], 0, F.red[1], '#a65a43', '#7a3e2e');
+  ctx.save(); ctx.globalAlpha = 0.5;
+  // stucco piers between panes + band above the glass
+  wallRect(ctx, 'w', x, F.y0, F.y1, F.band[0], F.band[1], F.stucco, '#d8ccb4');
+  ctx.globalAlpha = 0.85; wallRect(ctx, 'w', x, F.y0, F.y1, F.red[0], F.red[1], F.redCol); ctx.globalAlpha = 0.5;
+  F.glass.forEach(([a0, a1]) => wallRect(ctx, 'w', x, a0, a1, 0, F.band[0], 'rgba(60,80,100,.35)', '#222'));
+  ctx.restore();
+  // glass doors + 2173 transom
+  const [d0, d1] = F.door; wallRect(ctx, 'w', x, d0, d1, 0, 34, 'rgba(60,80,100,.4)', '#111'); wallRect(ctx, 'w', x, d0, d1, 34, F.band[0], 'rgba(40,50,60,.7)', '#111');
+  onWall(ctx, 'w', x, d0, d1, 34, F.band[0], 100, 40, (c, W, H) => { c.fillStyle = '#fff'; c.font = 'bold 26px "Baloo 2",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(F.transom, W / 2, H / 2 + 2); });
+  // small purple QR posters near the doors
+  F.qr.forEach(a => wallRect(ctx, 'w', x, a - 0.2, a + 0.2, 10, 20, '#7b3fe4', '#4a1f8a'));
+  // covered walkway: white soffit edge + white square column
+  const [cx, cy] = F.column; box(ctx, cx, cy, 0.35, 0.35, F.red[1], '#f6f4ef');
+  ctx.save(); ctx.globalAlpha = 0.35; poly(ctx, [P(x, F.y0 - 1.2, F.red[1]), P(F.walkway[1], F.y0 - 1.2, F.red[1]), P(F.walkway[1], F.y1 + 1.6, F.red[1]), P(x, F.y1 + 1.6, F.red[1])], '#ffffff'); ctx.restore();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; const s0 = P(F.walkway[1], F.y0 - 1.2, F.red[1]), s1 = P(F.walkway[1], F.y1 + 1.6, F.red[1]); ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.stroke();
+}
 
 // ---------- room decor drawn after static layer (season decor) ----------
 A.drawDecor = function (ctx, S, G, t) {
-  const se = D.SEASONS[S.season];
+  const se = D.SEASONS[S.season], DC = window.VL.DECOR;
   if (se.decor === 'nut' || se.decor === 'snow') {
-    // garland on the lobby back wall + small tree
-    for (let i = 0; i < 12; i++) { const p = P(0.03, 3.4 + i * 0.55, 58 + Math.sin(i) * 3); ctx.fillStyle = ['#d33', '#2a2', '#fc3'][i % 3]; ctx.beginPath(); ctx.arc(p[0], p[1], 2.5, 0, 7); ctx.fill(); }
-    const [x, y] = P(4.8, 9.3, 0); ctx.fillStyle = '#2f8f4a'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x, y - 46 + k * 10); ctx.lineTo(x - 12 - k * 4, y - 20 + k * 10); ctx.lineTo(x + 12 + k * 4, y - 20 + k * 10); ctx.fill(); } ctx.fillStyle = '#ffd34d'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', x, y - 46);
+    const g = DC.garland; for (let i = 0; i < g.n; i++) { const a = g.a0 + i * g.step; const p = g.axis === 'n' ? P(a, g.c, g.h + Math.sin(i) * 3) : P(g.c, a, g.h + Math.sin(i) * 3); ctx.fillStyle = ['#d33', '#2a2', '#fc3'][i % 3]; ctx.beginPath(); ctx.arc(p[0], p[1], 2.5, 0, 7); ctx.fill(); }
+    const [x, y] = P(DC.tree[0], DC.tree[1], 0); ctx.fillStyle = '#2f8f4a'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(x, y - 46 + k * 10); ctx.lineTo(x - 12 - k * 4, y - 20 + k * 10); ctx.lineTo(x + 12 + k * 4, y - 20 + k * 10); ctx.fill(); } ctx.fillStyle = '#ffd34d'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⭐', x, y - 46);
   }
-  if (se.decor === 'sea') emoji(ctx, '🐠', 0.1, 6, 50, 14);
-  if (se.decor === 'sun') emoji(ctx, '🌻', 0.2, 9, 40, 18);
+  if (se.decor === 'sea') emoji(ctx, '🐠', DC.fish[0], DC.fish[1], DC.fish[2], 14);
+  if (se.decor === 'sun') emoji(ctx, '🌻', DC.sunflower[0], DC.sunflower[1], DC.sunflower[2], 18);
 };
+
+// ---------- storefront sign + mural canvases (cached; drawn onto wall planes) ----------
+function signCanvas(SG, tier) {
+  return offscreen('sign' + Math.min(tier, 4), 900, 150, (c, W, H) => {
+    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, SG.bg[0]); g.addColorStop(0.5, SG.bg[1]); g.addColorStop(1, SG.bg[2]);
+    c.fillStyle = '#1c0838'; c.fillRect(0, 0, W, H); c.fillStyle = g; c.fillRect(6, 6, W - 12, H - 12);
+    // gold glitter
+    const n = tier >= 4 ? 1400 : 800; for (let i = 0; i < n; i++) { const x = (i * 7919) % W, y = (i * 104729) % H; const r = ((i * 31) % 10) / 10; c.fillStyle = r > 0.7 ? 'rgba(255,236,160,.95)' : r > 0.35 ? 'rgba(242,201,76,.8)' : 'rgba(255,255,255,.55)'; c.fillRect(x, y, r > 0.85 ? 2.4 : 1.4, r > 0.85 ? 2.4 : 1.4); }
+    // leaping dancer silhouettes
+    if (SG.dancers) { dancer(c, 120, 112, 3.6, 'leap', '#ffffff'); dancer(c, 790, 118, 3.4, 'arabesque', '#ffffff'); }
+    // white script 'Verity' + small caps 'BALLET'
+    c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 6;
+    c.font = 'italic 700 92px "Snell Roundhand","Segoe Script","Brush Script MT","Lucida Handwriting",cursive'; c.fillText(SG.script, W / 2, 92);
+    c.shadowBlur = 0; c.font = '600 26px Georgia,"Times New Roman",serif'; const caps = SG.caps.split('').join(' '); c.fillText(caps, W / 2 + 4, 130);
+    c.strokeStyle = 'rgba(242,201,76,.9)'; c.lineWidth = 3; c.strokeRect(3, 3, W - 6, H - 6);
+  });
+}
+A.signCanvas = signCanvas;
+function muralCanvas(M, tier) {
+  const k = Math.min(tier, 4);
+  return offscreen('mural' + k, 660, 300, (c, W, H) => {
+    c.fillStyle = M.wall; c.fillRect(0, 0, W, H);
+    const flower = (u, v, r, kind, col, halo) => { const x = u * W, y = v * H, R = r * H;
+      if (halo) { const hg = c.createRadialGradient(x, y, R * 0.3, x, y, R * 2.1); hg.addColorStop(0, col + '55'); hg.addColorStop(1, col + '00'); c.fillStyle = hg; c.beginPath(); c.arc(x, y, R * 2.1, 0, 7); c.fill(); }
+      c.fillStyle = '#5fa36a'; [[-1.3, 0.9], [1.2, 1.0]].forEach(([dx, dy]) => { c.beginPath(); c.ellipse(x + dx * R, y + dy * R, R * 0.7, R * 0.28, dx > 0 ? 0.5 : -0.5, 0, 7); c.fill(); });
+      const petals = kind === 'daisy' ? 12 : kind === 'bell' ? 5 : kind === 'dahlia' ? 16 : kind === 'peony' ? 10 : 6;
+      for (let ring = kind === 'dahlia' || kind === 'peony' ? 2 : 1; ring >= 1; ring--) for (let i = 0; i < petals; i++) { const a = i / petals * Math.PI * 2 + ring * 0.3; const rr = R * (ring === 2 ? 1 : 0.68); c.fillStyle = ring === 2 ? col : (kind === 'daisy' ? '#ffffff' : col); c.globalAlpha = ring === 2 ? 0.85 : 1; c.beginPath(); c.ellipse(x + Math.cos(a) * rr * 0.55, y + Math.sin(a) * rr * 0.55, rr * (kind === 'daisy' ? 0.5 : 0.48), rr * (kind === 'daisy' ? 0.16 : 0.3), a, 0, 7); c.fill(); }
+      c.globalAlpha = 1; c.fillStyle = kind === 'anemone' ? '#2b2a4a' : '#f6c344'; c.beginPath(); c.arc(x, y, R * (kind === 'daisy' ? 0.2 : 0.24), 0, 7); c.fill(); };
+    if (tier >= 3) M.flowers.forEach(f => flower(f[0], f[1], f[2], f[3], f[4], tier >= 4));
+    if (tier >= 4) { for (let i = 0; i < 160; i++) { c.fillStyle = ['#f28db2', '#ff9a7a', '#7a6be0', '#2fb3b0', '#5fa36a'][i % 5]; c.globalAlpha = 0.55; c.beginPath(); c.arc((i * 7919) % W, (i * 104729) % H, 1 + (i % 3), 0, 7); c.fill(); } c.globalAlpha = 1; c.fillStyle = 'rgba(70,90,90,.6)'; c.font = 'italic 12px Georgia,serif'; c.textAlign = 'right'; c.fillText('~ artist', W - 18, H - 10); }
+    // hand lettering
+    const pencil = tier <= 1; const rows = M.lines.length + 1, lh = (H - 24) / rows;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    M.lines.forEach(([txt, style], i) => {
+      const y = 18 + lh * (i + 0.5);
+      c.font = style === 'caps' ? '800 38px "Baloo 2","Arial Black",sans-serif' : style === 'script' ? 'italic 700 36px "Segoe Script","Brush Script MT","Lucida Handwriting",cursive' : '600 22px Georgia,serif';
+      if (pencil) { c.strokeStyle = 'rgba(90,90,90,.55)'; c.lineWidth = 1; c.strokeText(txt, W / 2, y); }
+      else { c.lineWidth = 5; c.strokeStyle = 'rgba(47,140,135,.55)'; c.strokeText(txt, W / 2, y); c.fillStyle = '#ffffff'; c.fillText(txt, W / 2, y); }
+    });
+    // ribbon banner
+    const ry = 18 + lh * (rows - 0.5), rw = 220;
+    if (!pencil) { c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(47,140,135,.6)'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - rw / 2 - 18, ry - 14); c.lineTo(W / 2 + rw / 2 + 18, ry - 14); c.lineTo(W / 2 + rw / 2 + 4, ry); c.lineTo(W / 2 + rw / 2 + 18, ry + 14); c.lineTo(W / 2 - rw / 2 - 18, ry + 14); c.lineTo(W / 2 - rw / 2 - 4, ry); c.closePath(); c.fill(); c.stroke(); }
+    c.fillStyle = pencil ? 'rgba(90,90,90,.6)' : '#2f8c87'; c.font = '700 20px Georgia,serif'; c.fillText(M.ref, W / 2, ry + 1);
+  });
+}
+A.muralCanvas = muralCanvas;
 
 // ---------- items ----------
 const goldish = t => t >= 5 ? '#f2c94c' : t >= 4 ? '#e9c46a' : null;
@@ -119,22 +208,40 @@ A.drawItem = function (ctx, it, tier, G, t, S) {
   const brk = (id) => G.broken(id);
   switch (it.art) {
     case 'sign': {
-      const [sx, sy] = P(x, y, 0);
-      const w = 70 + tier * 16, h = 26 + tier * 4;
-      if (brk('sign')) { ctx.save(); ctx.translate(sx, sy); ctx.rotate(0.18); ctx.fillStyle = '#5b2a8c'; ctx.fillRect(-w / 2, -8, w, 14); ctx.restore(); ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💥', sx + w / 2, sy - 6); break; }
-      ctx.fillStyle = '#555'; ctx.fillRect(sx - w / 2 + 8, sy - 34, 3, 34); ctx.fillRect(sx + w / 2 - 11, sy - 34, 3, 34);
-      const top = sy - 34 - h;
-      if (tier <= 1) { ctx.fillStyle = '#c79a62'; ctx.fillRect(sx - w / 2, top, w, h); ctx.fillStyle = '#4a2f12'; ctx.font = 'bold 13px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('verity ballet?', sx, top + h / 2); break; }
-      if (tier === 2) { ctx.fillStyle = '#fff'; ctx.fillRect(sx - w / 2, top, w, h); ctx.strokeStyle = '#7b3fe4'; ctx.strokeRect(sx - w / 2, top, w, h); ctx.fillStyle = '#7b3fe4'; ctx.font = 'bold 15px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Verity Ballet', sx, top + h / 2 + 1); break; }
-      const g = ctx.createLinearGradient(sx - w / 2, top, sx + w / 2, top + h); g.addColorStop(0, '#3a1466'); g.addColorStop(0.5, '#7a3fc4'); g.addColorStop(1, '#341060');
-      ctx.fillStyle = g; ctx.fillRect(sx - w / 2, top, w, h); ctx.strokeStyle = tier >= 4 ? '#f2c94c' : '#20093c'; ctx.lineWidth = 2; ctx.strokeRect(sx - w / 2, top, w, h);
-      for (let i = 0; i < 18 + tier * 8; i++) { const a = (i * 97.3 + Math.floor(tm * 3) * (i % 3)) % 1; ctx.fillStyle = `rgba(255,255,255,${0.3 + ((i * 13 + Math.floor(tm * 4)) % 7) / 10})`; ctx.fillRect(sx - w / 2 + ((i * 53) % w), top + ((i * 29) % h), 1.6, 1.6); }
-      ctx.fillStyle = '#fff'; ctx.font = `italic bold ${15 + tier}px Georgia,serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Verity Ballet', sx + 6, top + h / 2 + 1);
-      ctx.font = `${12 + tier}px sans-serif`; ctx.fillText('🩰', sx - w / 2 + 14, top + h / 2);
-      if (tier >= 5) { ctx.strokeStyle = `rgba(255,240,150,${0.4 + 0.3 * Math.sin(tm * 3)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, top); ctx.lineTo(sx - 30, top - 120); ctx.moveTo(sx, top); ctx.lineTo(sx + 30, top - 120); ctx.stroke(); }
+      const SG = window.VL.SIGN, fx = window.VL.FRONT.x + 0.02;
+      if (brk('sign')) { // it fell off: lying on the walkway, tilted
+        const [sx, sy] = P(fx + 0.8, (SG.y0 + SG.y1) / 2, 0); const img = signCanvas(SG, 3);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(-0.42); ctx.drawImage(img, -110, -20, 220, 37); ctx.restore(); ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💥', sx + 60, sy - 30); break;
+      }
+      if (tier <= 1) { onWall(ctx, 'w', fx, 3.0, 5.0, SG.h0, SG.h1 - 2, 200, 60, (c, W, H) => { c.fillStyle = '#c79a62'; c.fillRect(0, 0, W, H); c.fillStyle = '#4a2f12'; c.font = 'bold 30px "Baloo 2",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('verity ballet?', W / 2, H / 2); }); break; }
+      if (tier === 2) { onWall(ctx, 'w', fx, SG.y0 + 1, SG.y1 - 1, SG.h0 + 2, SG.h1 - 2, 400, 70, (c, W, H) => { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.strokeStyle = '#7b3fe4'; c.lineWidth = 4; c.strokeRect(2, 2, W - 4, H - 4); c.fillStyle = '#7b3fe4'; c.font = 'bold 40px "Baloo 2",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Verity Ballet', W / 2, H / 2 + 2); }); break; }
+      const img = signCanvas(SG, tier);
+      onWall(ctx, 'w', fx, SG.y0, SG.y1, SG.h0, SG.h1, img.width, img.height, (c) => { c.drawImage(img, 0, 0); if (tier >= 4) { for (let i = 0; i < 26; i++) { const k = (i * 7 + Math.floor(tm * 5)) % 13; if (k > 3) continue; c.fillStyle = 'rgba(255,240,170,.95)'; const px = (i * 131) % img.width, py = (i * 61) % img.height; c.fillRect(px - 3, py - 0.6, 6, 1.2); c.fillRect(px - 0.6, py - 3, 1.2, 6); } } });
+      if (tier >= 5) { const [sx, sy] = P(fx, (SG.y0 + SG.y1) / 2, SG.h1); ctx.strokeStyle = `rgba(255,240,150,${0.4 + 0.3 * Math.sin(tm * 3)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - 30, sy - 120); ctx.moveTo(sx, sy); ctx.lineTo(sx + 30, sy - 120); ctx.stroke(); }
       break;
     }
-    case 'decals': { for (let i = 0; i < 2 + tier; i++) { const p = P(7.5 + i * 1.3, 10, 18 + (tier >= 4 ? Math.sin(tm * 2 + i) * 3 : 0)); ctx.fillStyle = tier >= 3 ? '#fff6b0' : '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1] - 10, 2.5, 0, 7); ctx.fill(); ctx.fillRect(p[0] - 1, p[1] - 8, 2, 8); ctx.beginPath(); ctx.moveTo(p[0] - 6, p[1] - 6); ctx.lineTo(p[0] + 6, p[1] - 9); ctx.lineWidth = 1.5; ctx.strokeStyle = ctx.fillStyle; ctx.stroke(); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 7, p[1] - 2); ctx.stroke(); } break; }
+    case 'decals': { // big white dancer decals on the Studio A glass: arabesque (left), leap (middle), lunge (right)
+      const F = window.VL.FRONT; const n = Math.min(3, 1 + tier);
+      F.decals.slice(3 - n).forEach((d, i) => { const bob = tier >= 4 ? Math.sin(tm * 2 + i) * 2 : 0;
+        onWall(ctx, 'w', F.x + 0.03, d.y - 0.9, d.y + 0.9, 6 + bob, 38 + bob, 60, 60, (c, W, H) => { c.globalAlpha = tier === 1 ? 0.6 : 0.95; dancer(c, W / 2, H * 0.72, 1.55, d.pose, tier >= 3 ? '#fff6c8' : '#ffffff'); if (tier >= 5 && Math.floor(tm * 2) % 2) { c.font = '14px sans-serif'; c.fillText('👋', W * 0.75, H * 0.25); } }); });
+      break;
+    }
+    case 'mural': { // 1 Peter 4:10 hand-lettered mural with watercolor flowers (Noah's photo)
+      const M = window.VL.MURAL; const img = muralCanvas(M, tier);
+      onWall(ctx, M.axis, M.c, M.a0, M.a1, M.h0, M.h1, img.width, img.height, (c) => { c.drawImage(img, 0, 0); if (tier >= 5) { c.fillStyle = `rgba(255,220,150,${0.08 + 0.05 * Math.sin(tm)})`; c.fillRect(0, 0, img.width, img.height); } });
+      if (tier >= 5 && Math.floor(tm * 2) % 3 === 0) emoji(ctx, '🌸', M.a0 + 0.5 + ((tm * 0.3) % 3), M.c - 0.3, 40 + Math.sin(tm * 2) * 10, 10);
+      break;
+    }
+    case 'merch': { // wall-mounted clothes rail (hoodies, Ensemble jackets) + white wire shelf (totes, sunflower)
+      const a0 = x - 0.7, a1 = x + 0.7, c = y + 0.2;
+      const rail = (h) => { const p = P(a0, c, h), q = P(a1, c, h); ctx.strokeStyle = '#777'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); };
+      if (tier === 1) { box(ctx, x, y, 0.5, 0.35, 8, '#c89a5c'); emoji(ctx, '👕', x, y, 14, 10); break; }
+      rail(48); const n = Math.min(7, 2 + tier);
+      for (let i = 0; i < n; i++) { const hx = a0 + 0.12 + i * (a1 - a0 - 0.24) / Math.max(1, n - 1); const top = P(hx, c - 0.02, 47); const col = tier >= 3 && i % 3 === 2 ? '#222' : i % 2 ? '#2b1d3a' : '#5b2a8c'; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(top[0] - 4, top[1] + 2); ctx.lineTo(top[0] + 4, top[1] + 2); ctx.lineTo(top[0] + 5, top[1] + 18); ctx.lineTo(top[0] - 5, top[1] + 18); ctx.closePath(); ctx.fill(); if (col === '#5b2a8c') { ctx.fillStyle = '#ffb3d9'; ctx.fillRect(top[0] - 1.5, top[1] + 7, 3, 3); } }
+      if (tier >= 4) { const p = P(a0, c, 18), q = P(a1, c, 18); ctx.strokeStyle = '#f4f4f4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); emoji(ctx, '🌻', a1 - 0.2, c - 0.05, 28, 12); emoji(ctx, '👜', a0 + 0.35, c - 0.05, 24, 10); emoji(ctx, '🩰', x, c - 0.05, 23, 9); }
+      if (tier >= 5) { const [sx, sy] = P(x, c, 60); ctx.fillStyle = 'rgba(255,240,180,.25)'; ctx.beginPath(); ctx.moveTo(sx, sy - 20); ctx.lineTo(sx - 30, sy + 40); ctx.lineTo(sx + 30, sy + 40); ctx.fill(); }
+      break;
+    }
     case 'kiosk': {
       if (tier === 1) { box(ctx, x, y, 0.3, 0.3, 14, '#b98a55'); box(ctx, x, y, 0.28, 0.06, 10, '#fff', 14); break; }
       box(ctx, x, y, 0.32, 0.32, 22, tier >= 4 ? '#f3e9ff' : '#e7e7ea');
@@ -150,7 +257,8 @@ A.drawItem = function (ctx, it, tier, G, t, S) {
       for (let i = 0; i < n; i++) { const yy = y - len / 2 + (i + 0.5) * len / n; const cx = it.axis === 'y' ? x : x - len / 2 + (i + 0.5) * len / n, cy = it.axis === 'y' ? yy : y;
         const col = tier === 1 ? '#a0a0a0' : tier >= 5 ? '#7b3fe4' : (it.color === '#2fb3b0' ? (i % 2 ? '#2fb3b0' : '#4cc7c2') : it.color);
         box(ctx, cx, cy, 0.34, 0.34, 9, col); if (tier >= 4) box(ctx, cx, cy, 0.3, 0.3, 2, '#ff9ecb', 9);
-        if (it.color !== '#2fb3b0') box(ctx, cx - 0.17, cy, 0.06, 0.34, 10, col, 9); else box(ctx, cx + 0.17, cy, 0.06, 0.34, 10, col, 9);
+        if (it.axis === 'x') box(ctx, cx, cy + 0.17, 0.34, 0.06, 10, col, 9); // backs toward +y (white chairs on the wall, teal chairs facing the window)
+        else if (it.color !== '#2fb3b0') box(ctx, cx - 0.17, cy, 0.06, 0.34, 10, col, 9); else box(ctx, cx + 0.17, cy, 0.06, 0.34, 10, col, 9);
       }
       break;
     }
@@ -161,20 +269,6 @@ A.drawItem = function (ctx, it, tier, G, t, S) {
       if (tier >= 3) cyl(ctx, x + 0.7, y + 0.5, 0.22, 10, '#b07a45');
       if (tier >= 4) { for (let i = 0; i < 12; i++) { const [sx, sy] = P(x, y, 8 + i * 5); ctx.fillStyle = `hsla(${50 + i * 20},100%,70%,${0.5 + 0.5 * Math.sin(tm * 4 + i)})`; ctx.beginPath(); ctx.arc(sx + Math.sin(i * 1.7) * 9, sy, 2, 0, 7); ctx.fill(); } }
       if (tier >= 5) { emoji(ctx, '😊', x, y, 40, 14); ctx.fillStyle = '#5fb760'; const [sx, sy] = P(x, y, 74); ctx.beginPath(); ctx.ellipse(sx, sy, 26, 12, 0, 0, 7); ctx.fill(); }
-      break;
-    }
-    case 'mural': {
-      const n = [0, 3, 8, 14, 20][tier - 1] || 0; const cols = ['#f28db2', '#f6c344', '#b18cf0', '#ff9a76', '#79c6f0', '#ffffff'];
-      for (let i = 0; i < n; i++) { const yy = 3.5 + ((i * 0.83) % 5.8), h = 34 + ((i * 17) % 34); const [sx, sy] = P(0.02, yy, h); ctx.strokeStyle = '#4f9a5a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(sx, sy + 3); ctx.lineTo(sx, sy + 14); ctx.stroke(); flower(ctx, sx, sy, 3.2 + (i % 3), cols[i % cols.length]); }
-      if (tier >= 4) { const [sx, sy] = P(0.02, 3.8, 52); ctx.strokeStyle = '#4f9a5a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + 46); ctx.stroke(); flower(ctx, sx, sy, 8, '#f8c81c'); }
-      if (tier >= 3) { const [sx, sy] = P(0.02, 6.6, 64); ctx.save(); ctx.translate(sx, sy); ctx.transform(1, -0.5, 0, 1, 0, 0); ctx.fillStyle = '#6b4f8a'; ctx.font = 'italic 9px Georgia,serif'; ctx.textAlign = 'center'; ctx.fillText('passion with purpose', 0, 0); ctx.restore(); }
-      if (tier >= 5 && Math.floor(tm * 2) % 3 === 0) emoji(ctx, '🌸', 0.3, 5 + Math.sin(tm) * 2, 50 + Math.sin(tm * 2) * 10, 10);
-      break;
-    }
-    case 'merch': {
-      box(ctx, x, y, 0.9, 0.35, 6, '#c89a5c'); ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; const a = P(x - 0.45, y, 30), b = P(x + 0.45, y, 30); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-      const n = Math.min(6, 1 + tier); for (let i = 0; i < n; i++) { const p = P(x - 0.4 + i * 0.16, y, 29); ctx.fillStyle = tier >= 3 && i % 2 ? '#222' : '#7b3fe4'; ctx.fillRect(p[0] - 3, p[1], 6, 14); }
-      if (tier >= 5) emoji(ctx, '🛗', x + 0.5, y, 30, 12);
       break;
     }
     case 'woodsign': { const [sx, sy] = P(x, y, 58); const r = 7 + tier * 1.5; ctx.fillStyle = tier >= 3 ? '#6b4423' : '#7a5230'; ctx.beginPath(); ctx.ellipse(sx, sy, r, r * 0.9, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#3b2412'; ctx.stroke(); ctx.fillStyle = tier >= 3 ? '#ffd76a' : '#e8c26a'; ctx.font = `bold ${Math.round(r * 0.55)}px Georgia,serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('VB', sx, sy - 1); ctx.font = `${Math.round(r * 0.3)}px sans-serif`; ctx.fillText('EST 2023', sx, sy + r * 0.5); if (tier >= 4) { ctx.fillStyle = 'rgba(255,240,180,.25)'; ctx.beginPath(); ctx.moveTo(sx, sy - 40); ctx.lineTo(sx - r * 1.6, sy + r); ctx.lineTo(sx + r * 1.6, sy + r); ctx.fill(); } if (tier >= 5) { ctx.strokeStyle = 'rgba(200,230,255,.8)'; ctx.strokeRect(sx - r - 3, sy - r - 3, r * 2 + 6, r * 2 + 6); } break; }
@@ -211,7 +305,7 @@ A.drawItem = function (ctx, it, tier, G, t, S) {
     case 'speaker': { if (tier === 1) { emoji(ctx, '📱', x, y, 8, 12); break; } box(ctx, x, y, 0.3, 0.3, 14 + tier * 4, '#222'); const [sx, sy] = P(x, y, 8 + tier * 2); ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(sx - 4, sy, 3, 0, 7); ctx.fill(); if (tier >= 5) emoji(ctx, '🎹', x + 0.4, y, 14, 14); if ((it.id === 'speakerA' && brk('speaker'))) emoji(ctx, '🔇', x, y, 40, 11); else if (Math.floor(tm * 2) % 2) emoji(ctx, '🎵', x + 0.2, y, 34 + tier * 4, 9); break; }
     case 'cubby': { box(ctx, x, y, 0.8, 0.35, 10 + tier * 5, tier >= 4 ? '#f2e8ff' : '#e9e3d6'); const n = tier + 1; for (let i = 0; i < n; i++) { const p = P(x - 0.3 + i * 0.6 / n, y + 0.18, 6 + (i % 2) * 8); ctx.fillStyle = ['#ff8fc1', '#7fd0ff', '#ffd34d', '#9be38f', '#b18cf0', '#ff9a76'][i % 6]; ctx.fillRect(p[0] - 3, p[1] - 4, 6, 5); } break; }
     case 'stools': { for (let i = 0; i < Math.min(4, tier + 1); i++) cyl(ctx, x - 0.4 + i * 0.35, y, 0.12, tier >= 5 ? 16 : 10, tier >= 4 ? '#b06ad8' : '#c89a5c'); if (tier >= 5) emoji(ctx, '👑', x, y, 22, 9); break; }
-    case 'lights': { const n = 2 + tier; for (let i = 0; i < n; i++) { const a = P(7 + i * 7 / n, 5.3, 110), b = P(7 + i * 7 / n, 9.6, 110); ctx.strokeStyle = tier >= 4 ? `hsl(${(i * 50 + tm * 30) % 360},90%,75%)` : '#fffbe6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } if (tier >= 5) { ctx.fillStyle = `rgba(120,255,200,${0.15 + 0.08 * Math.sin(tm)})`; poly(ctx, [P(6, 5, 120), P(15, 5, 120), P(15, 10, 100), P(6, 10, 100)], ctx.fillStyle); } break; }
+    case 'lights': { const R = D.ROOMS[it.room].r; const n = 2 + tier; for (let i = 0; i < n; i++) { const lx = R[0] + 0.8 + i * (R[2] - R[0] - 1.6) / n; const a = P(lx, R[1] + 0.3, 110), b = P(lx, R[3] - 0.4, 110); ctx.strokeStyle = tier >= 4 ? `hsl(${(i * 50 + tm * 30) % 360},90%,75%)` : '#fffbe6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } if (tier >= 5) { ctx.fillStyle = `rgba(120,255,200,${0.15 + 0.08 * Math.sin(tm)})`; poly(ctx, [P(R[0], R[1], 120), P(R[2], R[1], 120), P(R[2], R[3], 100), P(R[0], R[3], 100)], ctx.fillStyle); } break; }
     case 'balls': { box(ctx, x, y, 1.0, 0.25, 4, '#c89a5c', 34); for (let i = 0; i < Math.min(6, tier + 1); i++) { const p = P(x - 0.4 + i * 0.17, y, 44); ctx.fillStyle = ['#7fa8ff', '#ff8fc1', '#9be38f', '#ffd34d', '#b18cf0', '#7fd0ff'][i]; ctx.beginPath(); ctx.arc(p[0], p[1], 5, 0, 7); ctx.fill(); } if (tier >= 5) emoji(ctx, '🏐', x - 0.6, y + 0.5, 6, 14); break; }
     case 'mat': { box(ctx, x, y, 1.0 + tier * 0.1, 0.6, 2 + tier * 0.6, tier >= 5 ? '#ffffff' : '#3a77d4'); if (tier >= 5) emoji(ctx, '☁️', x, y, 10, 12); break; }
     case 'vanity': { box(ctx, x, y, 0.7, 0.35, 12, '#fff'); const [sx, sy] = P(x, y, 30); ctx.fillStyle = '#cfe8f5'; ctx.beginPath(); ctx.ellipse(sx, sy, 9, 11, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#c89a5c'; ctx.stroke(); if (tier >= 3) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(sx + Math.cos(a) * 12, sy + Math.sin(a) * 13, 1.6, 0, 7); ctx.fill(); } if (tier >= 5) emoji(ctx, '🤖', x + 0.4, y, 18, 11); break; }
@@ -227,7 +321,7 @@ A.drawItem = function (ctx, it, tier, G, t, S) {
     case 'fridge': { box(ctx, x, y, 0.4, 0.4, tier === 1 ? 10 : 18 + tier * 5, tier >= 3 ? '#ffe3f0' : '#f6f6f6'); emoji(ctx, ['🧊', '🥤', '🍓', '🫖', '☕'][tier - 1], x, y, 22 + tier * 6, 10); if (tier >= 5) { const [sx, sy] = P(x, y, 44); ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + 20 + Math.sin(tm * 8) * 2); ctx.stroke(); } break; }
     case 'snacks': { box(ctx, x, y, 0.6, 0.3, 12 + tier * 5, '#c89a5c'); emoji(ctx, ['🥜', '🧺', '🥣', '🧀', '🍫'][tier - 1], x, y, 18 + tier * 5, 11); if (tier >= 5) { for (let i = 0; i < 3; i++) cyl(ctx, x, y + 0.5, 0.3 - i * 0.08, 4, '#6b3a1e', 4 + i * 6); } break; }
     case 'tank': { box(ctx, x, y, 0.7, 0.35, 10, '#c89a5c'); box(ctx, x, y, 0.65, 0.3, 10 + tier * 3, 'rgba(120,200,255,.6)', 10); emoji(ctx, ['🐟', '🐠', '🧜', '🦈', '🐋'][tier - 1], x + Math.sin(tm) * 0.15, y, 18 + tier * 2, 10); if (tier >= 5) { const [sx, sy] = P(x, y, 44); ctx.fillStyle = '#2b5f8a'; ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('KEVIN', sx, sy); } break; }
-    case 'lamp': { const [sx, sy] = P(x, y, 0); ctx.fillStyle = '#555'; ctx.fillRect(sx - 1, sy - 34, 2, 34); if (tier === 1) emoji(ctx, '🔦', x, y, 6, 10); else if (tier === 3) { ctx.fillStyle = `hsl(${(tm * 40) % 360},80%,60%)`; ctx.beginPath(); ctx.ellipse(sx, sy - 38, 5, 8, 0, 0, 7); ctx.fill(); } else if (tier >= 4) { ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(sx, sy - 40, 7, 0, 7); ctx.fill(); for (let i = 0; i < 6; i++) { const a = tm * 2 + i; ctx.fillStyle = `hsla(${i * 60},90%,70%,.7)`; ctx.fillRect(sx + Math.cos(a) * 22, sy - 30 + Math.sin(a) * 10, 3, 3); } } else { ctx.fillStyle = '#ffe9a6'; ctx.beginPath(); ctx.moveTo(sx - 7, sy - 32); ctx.lineTo(sx + 7, sy - 32); ctx.lineTo(sx + 4, sy - 42); ctx.lineTo(sx - 4, sy - 42); ctx.fill(); } if (tier >= 5) { const g = ctx.createLinearGradient(0, sy - 90, 0, sy - 50); g.addColorStop(0, `rgba(120,255,180,${0.35 + 0.15 * Math.sin(tm)})`); g.addColorStop(1, 'rgba(160,100,255,0)'); ctx.fillStyle = g; poly(ctx, [P(10, 0, 74), P(13, 0, 74), P(13, 3, 40), P(10, 3, 40)], g); } break; }
+    case 'lamp': { const LR = D.ROOMS.lounge.r; const [sx, sy] = P(x, y, 0); ctx.fillStyle = '#555'; ctx.fillRect(sx - 1, sy - 34, 2, 34); if (tier === 1) emoji(ctx, '🔦', x, y, 6, 10); else if (tier === 3) { ctx.fillStyle = `hsl(${(tm * 40) % 360},80%,60%)`; ctx.beginPath(); ctx.ellipse(sx, sy - 38, 5, 8, 0, 0, 7); ctx.fill(); } else if (tier >= 4) { ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(sx, sy - 40, 7, 0, 7); ctx.fill(); for (let i = 0; i < 6; i++) { const a = tm * 2 + i; ctx.fillStyle = `hsla(${i * 60},90%,70%,.7)`; ctx.fillRect(sx + Math.cos(a) * 22, sy - 30 + Math.sin(a) * 10, 3, 3); } } else { ctx.fillStyle = '#ffe9a6'; ctx.beginPath(); ctx.moveTo(sx - 7, sy - 32); ctx.lineTo(sx + 7, sy - 32); ctx.lineTo(sx + 4, sy - 42); ctx.lineTo(sx - 4, sy - 42); ctx.fill(); } if (tier >= 5) { const g = ctx.createLinearGradient(0, sy - 90, 0, sy - 50); g.addColorStop(0, `rgba(120,255,180,${0.35 + 0.15 * Math.sin(tm)})`); g.addColorStop(1, 'rgba(160,100,255,0)'); ctx.fillStyle = g; poly(ctx, [P(LR[0], LR[1], 74), P(LR[2], LR[1], 74), P(LR[2], LR[3], 40), P(LR[0], LR[3], 40)], g); } break; }
     case 'loungeart': { box(ctx, x, y, 0.1, 0.5, 26, '#8a6238'); const [sx, sy] = P(x + 0.06, y, 26); if (tier >= 4) emoji(ctx, tier >= 5 ? '🐭' : '🏆', x + 0.2, y, 36 + (tier >= 5 ? Math.sin(tm * 2) * 3 : 0), tier >= 5 ? 22 : 16); else emoji(ctx, ['✏️', '🩰', '🦙'][tier - 1], x + 0.08, y, 16, 13); if (tier >= 5) { ctx.fillStyle = 'rgba(120,200,255,.25)'; ctx.beginPath(); ctx.arc(sx + 6, sy - 12, 16, 0, 7); ctx.fill(); } break; }
     case 'karaoke': { box(ctx, x, y, 0.5, 0.35, 10, '#333'); emoji(ctx, ['🪈', '📻', '🎤', '🎭', '🎆'][tier - 1], x, y, 22, 12); if (tier >= 5 && Math.floor(tm * 3) % 2) for (let i = 0; i < 5; i++) { const [sx, sy] = P(x, y, 30); ctx.fillStyle = `hsl(${i * 70},90%,65%)`; ctx.fillRect(sx + Math.cos(i + tm) * 16, sy - 10 - i * 4, 3, 3); } break; }
     case 'footspa': { if (tier >= 4) { cyl(ctx, x, y, 0.45, 8, '#7fd0ff'); emoji(ctx, tier >= 5 ? '🛟' : '♨️', x, y, 14, 12); } else { cyl(ctx, x, y, 0.22, 7, tier === 1 ? '#bbb' : '#9fd8f5'); emoji(ctx, tier === 1 ? '🧊' : '🫧', x, y, 12, 9); } break; }

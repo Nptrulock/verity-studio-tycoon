@@ -9,34 +9,10 @@ D.ROMAN = ['Pre', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 D.LV_REQ = [0, 7, 14, 22, 31, 41, 52, 64, 77]; // average stat needed to reach each level
 D.MIN = 0.4; // real seconds per game minute at 1x
 
-// ---- rooms (floorplan from the Walnut Design Build contract: suite ~98'5" x 40'7", 1 tile ~ 4 ft) ----
-D.ROOMS = {
-  out:      { name: 'Outside · 2173 W Main St', code: '', r: [0, 10, 25, 12], floor: 'walk' },
-  lobby:    { name: 'Lobby & Waiting Hall', code: '101 Entry', r: [0, 3, 6, 10], floor: 'wood', wall: '#a9dcc9' },
-  office:   { name: 'Office', code: '105 · 84 sq ft', r: [0, 0, 3, 3], floor: 'concrete', wall: '#f4f1ea' },
-  elec:     { name: 'Electrical Closet', code: '106', r: [3, 0, 4, 3], floor: 'concrete', wall: '#cfd2d6' },
-  mech:     { name: 'Mech Room', code: '107', r: [4, 0, 6, 3], floor: 'concrete', wall: '#cfd2d6' },
-  changing: { name: 'Changing Room', code: '104 Dressing Room', r: [6, 0, 10, 3], floor: 'concrete', wall: '#e8d9ef' },
-  lounge:   { name: 'Teacher Lounge', code: 'between Dressing & Bathroom', r: [10, 0, 13, 3], floor: 'concrete', wall: '#fbe7c6' },
-  restroom: { name: 'Restroom', code: '108 Bathroom', r: [13, 0, 15, 3], floor: 'tile', wall: '#bfe6e6' },
-  storage:  { name: 'Costume Storage', code: 'down the hall from the restroom', r: [15, 0, 25, 3], floor: 'concrete', wall: '#5b4a7a' },
-  hall:     { name: 'Hall in front of Studio B', code: 'posters & bench', r: [6, 3, 25, 5], floor: 'wood', wall: '#a9dcc9' },
-  studioA:  { name: 'Studio A', code: '102 · gray Marley', r: [6, 5, 15, 10], floor: 'marleyA', wall: '#f4f2ee' },
-  studioB:  { name: 'Studio B', code: '103 · speckled Marley', r: [15, 5, 25, 10], floor: 'marleyB', wall: '#f4f2ee' },
-};
-D.LOCKS = { studioB: { cost: 400, stars: 0 }, lounge: { cost: 250, stars: 0 }, office: { cost: 300, stars: 1 }, storage: { cost: 600, stars: 1 } };
-D.ROOM_NUM = { lobby: '101', studioA: '102', studioB: '103', changing: '104', office: '105', elec: '106', mech: '107', restroom: '108' };
-D.ROOM_ORDER = ['office', 'elec', 'mech', 'changing', 'lounge', 'restroom', 'storage', 'lobby', 'hall', 'studioA', 'studioB', 'out'];
-
-// walk graph
-D.NODES = {
-  OUT: [3, 11.2], ENT: [3, 9.6], LOB: [3, 6.4], LOBN: [3.2, 4.2], LH: [5.6, 4], H6: [6.8, 4], H8: [8, 4], H11: [11.5, 4], H14: [14, 4], H16: [16.2, 4], H20: [20, 4], H24: [23.5, 4],
-  OFFD: [1.5, 3.3], OFF: [1.5, 2.0], CHG: [8, 2.0], LNG: [11.5, 2.0], RR: [14, 2.0], STO: [16.2, 2.0],
-  SAD: [7, 5.4], SA: [10, 7.4], SBD: [16.2, 5.4], SB: [20, 7.4],
-};
-D.EDGES = [['OUT', 'ENT'], ['ENT', 'LOB'], ['LOB', 'LOBN'], ['LOBN', 'LH'], ['LOBN', 'OFFD'], ['OFFD', 'OFF'], ['LH', 'H6'], ['H6', 'H8'], ['H8', 'H11'], ['H11', 'H14'], ['H14', 'H16'], ['H16', 'H20'], ['H20', 'H24'],
-  ['H8', 'CHG'], ['H11', 'LNG'], ['H14', 'RR'], ['H16', 'STO'], ['H6', 'SAD'], ['SAD', 'SA'], ['H16', 'SBD'], ['SBD', 'SB']];
-D.ROOM_NODE = { out: 'OUT', lobby: 'LOB', office: 'OFF', changing: 'CHG', lounge: 'LNG', restroom: 'RR', storage: 'STO', hall: 'H11', studioA: 'SA', studioB: 'SB' };
+// ---- rooms, walls, walk graph and item spots all live in js/layout.js (window.VL) ----
+const VL = window.VL;
+['ROOMS', 'LOCKS', 'ROOM_NUM', 'ROOM_ORDER', 'NODES', 'EDGES', 'ROOM_NODE', 'MAZE_DOOR', 'LABELS', 'SPOTS', 'SEATS'].forEach(k => D[k] = VL[k]);
+D.inRoom = (k, x, y) => { const R = D.ROOMS[k]; return [R.r].concat(R.more || []).some(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]); };
 
 // ---- build spots: tap an empty spot, pay, it pops in; tap again to upgrade (5 tiers) ----
 // eff keys: checkin comfort curb smile qA qB capA capB regen tuition reg merch costume show safety idle power hvac
@@ -54,8 +30,8 @@ D.ITEMS = [
   I('white_chairs', 'lobby', 0.55, 6.2, 'White Chairs under the Pine Rail', 60, { comfort: 2 }, ['One Folding Chair', 'Row of White Molded Chairs', 'Chairs + Pine Rail', 'Chairs with Cushions', 'Massage Chairs (Very Serious)'], { art: 'chairs', color: '#f6f6f2', len: 3.6, axis: 'y' }),
   I('teal_chairs', 'lobby', 5.4, 6.6, 'Teal Chairs at the Viewing Window', 80, { comfort: 2, smile: 1 }, ['A Stool by a Peephole', 'Teal Chairs at the Window', 'Wood-Framed Viewing Window', 'Window + Padded Teal Chairs', 'IMAX Viewing Window'], { art: 'chairs', color: '#2fb3b0', len: 3.6, axis: 'y' }),
   I('tree', 'lobby', 3.1, 5.6, 'Rope-Wrapped Tree Column', 90, { comfort: 1, curb: 1, smile: 1 }, ['Plain Pillar', 'Rope-Wrapped Column', 'Column + Stump Table', 'Column with Fairy Lights', 'Enchanted Talking Tree'], { art: 'tree' }),
-  I('mural', 'lobby', 0.25, 4.0, 'Hand-Painted Flower Mural', 120, { smile: 2, curb: 1 }, ['Blank Mint Wall', 'A Few Painted Flowers', 'Flower Mural', 'Blooming Mural + Sunflower', 'Mural That Smells Like Flowers'], { art: 'mural', wall: 'w' }),
-  I('merch', 'lobby', 1.6, 3.5, 'Merch Shelf', 100, { merch: 1 }, ['Box of T-Shirts', 'Purple Pointe-Shoe Hoodies', 'Ensemble Jacket Rack ($35)', 'Merch Boutique', 'Merch Mall with an Escalator'], { art: 'merch' }),
+  I('mural', 'lobby', 0, 0, '1 Peter 4:10 Mural', 120, { smile: 2, curb: 1 }, ['Pencil Sketch on Mint', 'Hand-Lettered Verse', 'Verse + Watercolor Flowers', 'Full Mural with Splash Halos', 'Mural in Golden-Hour Light'], { art: 'mural', note: 'As each has received a gift, use it to serve one another, as good stewards of God\'s grace. (1 Peter 4:10)' }),
+  I('merch', 'lobby', 0, 0, 'Wall Merch Rack', 100, { merch: 1 }, ['Box of T-Shirts', 'Wall Rail of Pointe-Shoe Hoodies', 'Hoodies + Ensemble Jackets ($35)', 'Rail + Wire Shelf (Totes, Sunflower)', 'Merch Rack with Its Own Spotlight'], { art: 'merch', note: 'Purple pointe-shoe hoodies, Ensemble jackets and Verity totes. Earns a little merch money all day.' }),
   I('woodsign', 'lobby', 3.6, 3.15, 'EST 2023 Wood Sign', 70, { curb: 1, smile: 1 }, ['Sticky Note', 'Round Wood Sign · EST 2023', 'Gold-Leaf Wood Sign', 'Wood Sign with a Spotlight', 'Wood Sign in a Museum Case'], { art: 'woodsign', wall: 'n' }),
   // hall
   I('coffee', 'hall', 6.7, 3.55, 'Coffee Station', 70, { regen: 2 }, ['Jar of Instant Coffee', 'Drip Coffee Maker', 'Black Espresso Machine', 'Barista Bot', 'Coffee Fountain'], { art: 'coffee', note: 'Right by the changing room. It breaks sometimes.' }),
@@ -103,8 +79,8 @@ D.ITEMS = [
   I('fresh', 'restroom', 14.6, 2.2, 'Air Freshener', 40, { smile: 1 }, ['Open Window', 'Air Freshener', 'Candles', 'Diffuser', 'Smells Like a Christmas Tree'], { art: 'fresh' }),
   // office
   I('odesk', 'office', 1.5, 1.2, 'Office Desk', 90, { tuition: 1 }, ['Folding Table', 'Desk', 'L-Shaped Desk', 'Standing Desk', 'Mission Control'], { art: 'odesk' }),
-  I('computer', 'office', 0.6, 2.2, 'Studio Computer', 120, { reg: 2, tuition: 0.5 }, ['Paper Notebook', 'Laptop', 'Dual Monitors', 'Studio Software', 'Robot That Answers Emails Kindly'], { art: 'computer' }),
-  I('piggy', 'office', 2.4, 0.6, 'Piggy Bank', 150, { idle: 1 }, ['Jar', 'Piggy Bank', 'Ceramic Pig', 'Golden Pig', 'Pig in a Tutu'], { art: 'piggy' }),
+  I('computer', 'lobby', 0, 0, 'Front Counter Computer', 120, { reg: 2, tuition: 1 }, ['Paper Notebook', 'Laptop', 'Dual Monitors', 'Studio Software', 'Robot That Answers Emails Kindly'], { art: 'computer' }),
+  I('piggy', 'lounge', 0, 0, 'Piggy Bank', 150, { idle: 1 }, ['Jar', 'Piggy Bank', 'Ceramic Pig', 'Golden Pig', 'Pig in a Tutu'], { art: 'piggy' }),
   I('panel', 'elec', 3.5, 0.6, 'Breaker Panel', 60, { power: 1 }, ['Extension Cords', 'Breaker Panel', 'Upgraded Panel', 'Surge Protector', "Tesla Coil (Don't Touch)"], { art: 'panel' }),
   I('hvac', 'mech', 5, 0.8, 'HVAC', 80, { hvac: 1, smile: 0.5 }, ['Box Fan', 'Window AC', 'HVAC Unit', 'Smart Thermostat', 'Weather Machine'], { art: 'hvac' }),
   // costume storage (the maze bursts out of here)
@@ -115,8 +91,10 @@ D.ITEMS = [
   I('mkhead', 'storage', 17.0, 2.4, 'Mouse King Head Shelf', 200, { show: 2 }, ['Paper Mask', 'Mouse King Head', 'Bigger Mouse King Head', 'Even Bigger Head', 'Head That Winks'], { art: 'mkhead' }),
   I('snowmachine', 'storage', 23.8, 2.3, 'Snow Machine', 250, { show: 3 }, ['Paper Snowflakes', 'Snow Bag', 'Snow Machine', 'Snowstorm Machine', 'Indoor Blizzard'], { art: 'snow' }),
 ];
+// positions come from the layout file
+D.ITEMS = D.ITEMS.filter(it => !(VL.REMOVED_ITEMS || []).includes(it.id) && VL.ITEM_POS[it.id]);
+D.ITEMS.forEach(it => { const p = VL.ITEM_POS[it.id]; it.room = p[0]; it.x = p[1]; it.y = p[2]; if (p[3]) Object.assign(it, p[3]); });
 D.ITEM = {}; D.ITEMS.forEach(it => D.ITEM[it.id] = it);
-D.MAZE_DOOR = { x: 19.8, y: 0.15 };
 
 // ---- teachers (real Verity faculty; bios from verityballet.com/about) ----
 D.TEACHERS = [
@@ -310,6 +288,7 @@ D.SURPRISES = [
   { icon: '🧵', t: 'A spool of pointe ribbon long enough to wrap Lowell.', costume: 7 },
   { icon: '🦒', t: 'A giraffe costume. Nobody remembers a giraffe ballet. Spooky.', cash: 40 },
   { icon: '🍪', t: 'A cookie from the 2023 opening day. Still crispy?!', smiles: 10 },
+  { icon: '🦵', t: 'A pair of giant fuzzy gray costume legs with tiny hoof boots. They tap-danced away.', smiles: 30, costume: 4 },
   { icon: '🌻', t: 'A sunflower taller than the ceiling. It escaped from the mural.', smiles: 25 },
   { icon: '👑', t: 'The SPARE Mouse King crown. It\'s bigger than the real one.', costume: 10 },
   { icon: '🐉', t: 'A paper dragon from someone\'s homeschool kit. It roars politely.', cash: 25 },
