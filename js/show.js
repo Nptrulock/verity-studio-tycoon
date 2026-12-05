@@ -3,11 +3,11 @@
 const D = window.VD;
 const SH = {};
 SH.open = function (G, UI, done) {
-  const S = G.S; const se = D.SEASONS[S.season]; const sc = G.showScore(); const cast = sc.cast;
+  const S = G.S; const se = D.SEASONS[S.season]; const sc = G.showScore(); const cast = sc.cast; const def = sc.def;
   const over = document.getElementById('over'); over.classList.remove('hide');
-  over.innerHTML = `<canvas id="sh"></canvas><div class="ohud"><span>${se.icon} ${se.show}</span><button class="btn ghost" id="shSkip">Skip to bows</button></div><div class="mmsg" id="shm">The house lights dim...</div>`;
+  over.innerHTML = `<canvas id="sh"></canvas><div class="ohud"><span>${se.icon} ${se.show} · ${def.name} (${def.i + 1}/${def.n})</span><button class="btn ghost" id="shSkip">Skip to bows</button></div><div class="mmsg" id="shm">The house lights dim...</div>`;
   const cv = document.getElementById('sh'); const ctx = cv.getContext('2d');
-  const scenes = se.roles.map((r, i) => ({ role: r, t0: 1.5 + i * 2.6 }));
+  const scenes = def.roles.map((r, i) => ({ role: r, t0: 1.5 + i * 2.6 }));
   const T = 1.5 + scenes.length * 2.6 + 1.5;
   let t = 0, raf = 0, last = performance.now(), ended = false; window.VS.play('fanfare');
   const audience = Array.from({ length: 26 }, (_, i) => ({ x: i, h: Math.random(), c: ['#5a7fa8', '#a87f5a', '#7b3fe4', '#2fb3b0', '#d23b45'][i % 5] }));
@@ -20,8 +20,9 @@ SH.open = function (G, UI, done) {
       <div style="font-size:40px;color:#f4a81c;letter-spacing:4px">${stars}</div>
       <p class="sub">${['The cast bowed bravely. Next season will be even better!', 'Lovely show! The families cheered.', 'Wonderful! Parents are still humming on the way to the car.', 'STANDING OVATION! Even the Mouse King cried.'][res.stars]}</p>
       <p class="sub">🎟️ ${res.audience} in the audience · +$${G.fmt(res.tickets)} tickets<br>😊 +${G.fmt(res.smiles)} smiles · ✨ +${res.glitter} glitter · ${res.cast} dancers in the cast</p>
+      <p class="sub"><b>${res.tierName}</b> · version ${res.tier + 1} of ${res.tiers}<br>${res.mastered ? (res.final ? '🏆 You mastered the full show! A new season (and a new little show) begins.' : `🌟 Mastered! Next week the show grows: <b>${res.next.n}</b> joins.`) : 'Score ★★ next week to master it and add the next scene.'}</p>
       <p class="fine">Show score ${res.score}/100 · rehearsal, costumes and dancer levels all count.</p>
-      <button class="big" id="shDone">Next season</button></div></div>`;
+      <button class="big" id="shDone">${res.newSeason ? 'Next season' : 'Next week'}</button></div></div>`;
     document.getElementById('shDone').onclick = () => { over.classList.add('hide'); over.innerHTML = ''; UI.afterOverlay(); done && done(res); };
   };
   document.getElementById('shSkip').onclick = finish;

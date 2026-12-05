@@ -2,9 +2,14 @@
 (function () {
 const D = window.VD;
 const A = {};
+// portrait dimetric projection: the long axis (x, rear -> storefront) runs DOWN the screen,
+// y (right neighbor wall -> left neighbor wall) runs right -> left. Vectors are px per tile at zoom 1.
+const PJ = (window.VL && window.VL.PROJ) || { x: [8, 24], y: [-30, 10] };
+const PXx = PJ.x[0], PXy = PJ.x[1], PYx = PJ.y[0], PYy = PJ.y[1];
 const TW = 64, TH = 32;
-A.TW = TW; A.TH = TH;
-A.iso = (gx, gy, h) => [(gx - gy) * TW / 2, (gx + gy) * TH / 2 - (h || 0)];
+A.TW = TW; A.TH = TH; A.PJ = PJ;
+A.iso = (gx, gy, h) => [gx * PXx + gy * PYx, gx * PXy + gy * PYy - (h || 0)];
+A.depth = (gx, gy) => gx * PXy + gy * PYy; // screen-down depth used for painter's sort
 const shade = (hex, f) => { let c = hex.replace('#', ''); if (c.length === 3) c = c.split('').map(x => x + x).join(''); const n = parseInt(c, 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; } return `rgb(${r | 0},${g | 0},${b | 0})`; };
 A.shade = shade;
 function poly(ctx, pts, fill, stroke, lw) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } }
@@ -18,7 +23,7 @@ function box(ctx, gx, gy, w, d, h, col, z0) {
 }
 A.box = box;
 function cyl(ctx, gx, gy, r, h, col, z0) {
-  z0 = z0 || 0; const [x, y] = P(gx, gy, z0); const rx = r * TW / 2 * 1.0, ry = r * TH / 2;
+  z0 = z0 || 0; const [x, y] = P(gx, gy, z0); const rx = r * 30, ry = r * 13;
   ctx.fillStyle = shade(col, -0.2); ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI); ctx.lineTo(x - rx, y - h); ctx.ellipse(x, y - h, rx, ry, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
   ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y - h, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
 }
@@ -36,8 +41,8 @@ function flower(ctx, x, y, r, col) { ctx.fillStyle = col; for (let i = 0; i < 5;
 // 'w' plane x=c is read from +x (the street side / camera): local left = high y. 'n' plane y=c: local left = low x.
 function onWall(ctx, axis, c, a0, a1, h0, h1, W, H, fn) {
   ctx.save();
-  if (axis === 'w') { const o = P(c, a1, h1); ctx.transform((a1 - a0) * TW / 2 / W, -(a1 - a0) * TH / 2 / W, 0, (h1 - h0) / H, o[0], o[1]); }
-  else { const o = P(a0, c, h1); ctx.transform((a1 - a0) * TW / 2 / W, (a1 - a0) * TH / 2 / W, 0, (h1 - h0) / H, o[0], o[1]); }
+  if (axis === 'w') { const o = P(c, a1, h1), e = P(c, a0, h1); ctx.transform((e[0] - o[0]) / W, (e[1] - o[1]) / W, 0, (h1 - h0) / H, o[0], o[1]); }
+  else { const o = P(a0, c, h1), e = P(a1, c, h1); ctx.transform((e[0] - o[0]) / W, (e[1] - o[1]) / W, 0, (h1 - h0) / H, o[0], o[1]); }
   fn(ctx, W, H); ctx.restore();
 }
 A.onWall = onWall;
@@ -78,25 +83,39 @@ A.drawStatic = function (ctx, S, G) {
   D.ROOM_ORDER.forEach(k => {
     if (k === 'out') return; const R = D.ROOMS[k];
     [R.r].concat(R.more || []).forEach(([x0, y0, x1, y1]) => {
+      // tiered, upgradeable floors: studios (bare concrete -> Marley -> sprung -> show floor -> fancy -> stage),
+      // lobby + hall (sealed concrete -> wood-look plank -> oak -> herringbone/tile -> runner -> marble)
+      const FT = { studioA: 'marleyA', studioB: 'marleyB', lobby: 'floorLobby', hall: 'floorHall' }[k];
+      const ft = FT ? G.tier(FT) : 0; const studio = k === 'studioA' || k === 'studioB';
       let col = sealed;
       if (R.floor === 'wood') col = '#dcbb8c';
       if (R.floor === 'tile') col = '#eef4f4';
-      if (k === 'studioA') col = G.tier('marleyA') ? '#8e9096' : sealed;
-      if (k === 'studioB') col = G.tier('marleyB') ? '#cfcac0' : sealed;
+      if (studio) col = ['#bdb7ad', k === 'studioB' ? '#cfcac0' : '#8e9096', '#7d8088', '#2f3038', '#26262e', '#b8834e'][ft];
+      if (!studio && FT) col = ['#c9c3b8', '#d9c3a0', '#c99a62', '#b9844c', '#b9844c', '#f1ece4'][ft];
       if (k === 'lounge' && G.tier('couch') >= 3) col = '#c89ad8';
       if (k === 'storage') col = '#a99cbc';
       poly(ctx, [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)], col);
       ctx.save(); ctx.beginPath(); [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)].forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.clip();
       ctx.lineWidth = 1;
       const line = (a, b) => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); };
+      const speck = (n, c) => { ctx.fillStyle = c; for (let i = 0; i < n; i++) { const p = P(x0 + ((i * 37) % 997) / 997 * (x1 - x0), y0 + ((i * 53) % 991) / 991 * (y1 - y0)); ctx.fillRect(p[0], p[1], 1.5, 1.5); } };
       if (R.floor === 'wood') { ctx.strokeStyle = 'rgba(120,80,40,.18)'; for (let y = y0; y <= y1; y += 0.34) line(P(x0, y), P(x1, y)); }
       if (R.floor === 'tile') { ctx.strokeStyle = 'rgba(60,120,120,.25)'; for (let x = x0; x <= x1; x += 0.5) line(P(x, y0), P(x, y1)); for (let y = y0; y <= y1; y += 0.5) line(P(x0, y), P(x1, y)); }
-      if (k === 'studioA' && G.tier('marleyA')) { ctx.strokeStyle = 'rgba(30,30,40,.35)'; for (let y = 1.25; y < y1; y += 1.25) if (y > y0) line(P(x0, y), P(x1, y)); }
-      if (k === 'studioB' && G.tier('marleyB')) { ctx.fillStyle = 'rgba(80,80,80,.18)'; for (let i = 0; i < 420; i++) { const p = P(x0 + ((i * 37) % 997) / 997 * (x1 - x0), y0 + ((i * 53) % 991) / 991 * (y1 - y0)); ctx.fillRect(p[0], p[1], 1.5, 1.5); } ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1.5; for (let x = x0 + 2; x < x1; x += 2) line(P(x, y0), P(x, y1)); for (let y = y0 + 1.25; y < y1; y += 1.25) line(P(x0, y), P(x1, y)); }
-      const mt = k === 'studioA' ? G.tier('marleyA') : k === 'studioB' ? G.tier('marleyB') : 0;
-      if (mt >= 3) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-4000, -4000, 9000, 9000); }
-      if (mt >= 5) { ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 10; i++) { const p = P(x0 + 1 + (i * 1.7) % Math.max(1, x1 - x0 - 1), y0 + 0.7 + (i * 1.3) % Math.max(1, y1 - y0 - 1)); ctx.beginPath(); ctx.ellipse(p[0], p[1], 22, 8, 0, 0, 7); ctx.fill(); } }
-      if (R.floor === 'concrete' && k !== 'storage') { ctx.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 40; i++) { const p = P(x0 + ((i * 41) % 97) / 97 * (x1 - x0), y0 + ((i * 67) % 89) / 89 * (y1 - y0)); ctx.fillRect(p[0], p[1], 2, 1); } }
+      if ((FT && ft === 0) || (!FT && R.floor === 'concrete' && k !== 'storage')) { speck(studio ? 260 : 120, 'rgba(0,0,0,.07)'); if (studio) { ctx.strokeStyle = 'rgba(0,0,0,.12)'; for (let x = x0 + 4; x < x1; x += 4) line(P(x, y0), P(x, y1)); ctx.strokeStyle = 'rgba(60,50,40,.18)'; line(P(x0 + 2, y0 + 1), P(x0 + 4.5, y0 + 2.2)); line(P(x0 + 4.5, y0 + 2.2), P(x0 + 5.2, y0 + 4)); } }
+      if (studio && ft >= 1) {
+        ctx.strokeStyle = ft >= 3 ? 'rgba(255,255,255,.08)' : 'rgba(30,30,40,.35)'; for (let y = 1.25; y < y1; y += 1.25) if (y > y0) line(P(x0, y), P(x1, y));
+        if (k === 'studioB' && ft === 1) { speck(420, 'rgba(80,80,80,.2)'); ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1.5; for (let x = x0 + 2; x < x1; x += 2) line(P(x, y0), P(x, y1)); ctx.lineWidth = 1; }
+        if (ft >= 2) { ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(-4000, -4000, 9000, 9000); } // sprung: a soft sheen
+        if (ft >= 4 && ft < 5) { ctx.strokeStyle = '#e8c15a'; ctx.lineWidth = 3; poly(ctx, [P(x0 + 0.5, y0 + 0.5), P(x1 - 0.5, y0 + 0.5), P(x1 - 0.5, y1 - 0.5), P(x0 + 0.5, y1 - 0.5)], null, '#e8c15a', 3); ctx.lineWidth = 1; }
+        if (ft >= 5) { ctx.strokeStyle = 'rgba(90,50,20,.35)'; for (let y = y0; y <= y1; y += 0.4) line(P(x0, y), P(x1, y)); ctx.fillStyle = 'rgba(255,245,200,.35)'; for (let i = 0; i < 4; i++) { const p = P(x0 + 2 + i * (x1 - x0 - 4) / 3, (y0 + y1) / 2); ctx.beginPath(); ctx.ellipse(p[0], p[1], 46, 22, 0, 0, 7); ctx.fill(); } }
+      }
+      if (!studio && FT && ft >= 1) {
+        if (ft <= 2) { ctx.strokeStyle = ft === 1 ? 'rgba(120,80,40,.22)' : 'rgba(90,55,25,.3)'; for (let y = y0; y <= y1; y += 0.34) line(P(x0, y), P(x1, y)); for (let y = y0, j = 0; y < y1; y += 0.34, j++) for (let x = x0 + (j % 3) * 0.7; x < x1; x += 2.1) line(P(x, y), P(x, y + 0.34)); }
+        if (ft === 3 && k === 'hall') { for (let x = Math.floor(x0); x < x1; x++) for (let y = Math.floor(y0); y < y1; y++) poly(ctx, [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], (x + y) % 2 ? '#f4f0e8' : '#3b3540'); }
+        else if (ft >= 3 && ft <= 4) { ctx.strokeStyle = 'rgba(80,45,15,.35)'; for (let x = x0; x < x1; x += 0.6) for (let y = y0; y < y1; y += 0.6) { line(P(x, y), P(x + 0.3, y + 0.3)); line(P(x + 0.3, y + 0.3), P(x, y + 0.6)); } }
+        if (ft === 4) { const ym = k === 'hall' ? (y0 + y1) / 2 : 11.5; poly(ctx, [P(x0, ym - 0.6), P(x1, ym - 0.6), P(x1, ym + 0.6), P(x0, ym + 0.6)], 'rgba(110,52,200,.75)', '#ffcf3a', 1.5); }
+        if (ft >= 5) { ctx.strokeStyle = 'rgba(150,140,130,.3)'; for (let i = 0; i < 30; i++) { const a = P(x0 + (i * 1.7) % (x1 - x0), y0 + (i * 0.9) % (y1 - y0)); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(a[0] + 10, a[1] + 4, a[0] + 22, a[1] - 3); ctx.stroke(); } ctx.strokeStyle = '#d8b04a'; ctx.lineWidth = 1.5; for (let x = x0; x <= x1; x += 2) line(P(x, y0), P(x, y1)); for (let y = y0; y <= y1; y += 2) line(P(x0, y), P(x1, y)); }
+      }
       if (k === 'storage') { for (let x = Math.floor(x0); x < x1; x++) for (let y = Math.floor(y0); y < y1; y++) if ((x + y) % 2 === 0) poly(ctx, [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], 'rgba(255,255,255,.1)'); }
       ctx.restore();
     });
@@ -228,7 +247,11 @@ A.drawItem = function (ctx, it, tier, G, t, S) {
     }
     case 'mural': { // 1 Peter 4:10 hand-lettered mural with watercolor flowers (Noah's photo)
       const M = window.VL.MURAL; const img = muralCanvas(M, tier);
-      onWall(ctx, M.axis, M.c, M.a0, M.a1, M.h0, M.h1, img.width, img.height, (c) => { c.drawImage(img, 0, 0); if (tier >= 5) { c.fillStyle = `rgba(255,220,150,${0.08 + 0.05 * Math.sin(tm)})`; c.fillRect(0, 0, img.width, img.height); } });
+      { // upright, camera-facing panel on the y=13 wall so the verse stays legible in portrait
+        const [bx, by] = P((M.a0 + M.a1) / 2, M.c, 0); const w = 138, hh = w * img.height / img.width; const top = by - M.h0 - hh;
+        ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(bx - w / 2 + 3, top + 3, w, hh);
+        ctx.drawImage(img, bx - w / 2, top, w, hh); ctx.strokeStyle = '#c89a5c'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - w / 2, top, w, hh);
+        if (tier >= 5) { ctx.fillStyle = `rgba(255,220,150,${0.08 + 0.05 * Math.sin(tm)})`; ctx.fillRect(bx - w / 2, top, w, hh); } }
       if (tier >= 5 && Math.floor(tm * 2) % 3 === 0) emoji(ctx, '🌸', M.a0 + 0.5 + ((tm * 0.3) % 3), M.c - 0.3, 40 + Math.sin(tm * 2) * 10, 10);
       break;
     }
@@ -356,6 +379,17 @@ A.drawSpot = function (ctx, it, z, t, can, cost) {
   const r = 9 + (can ? pul * 1.5 : 0);
   ctx.fillStyle = can ? '#2fbf63' : 'rgba(120,110,140,.85)'; ctx.beginPath(); ctx.arc(sx, sy - 14, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.font = 'bold 15px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+', sx, sy - 13);
+};
+A.drawSpotRing = function (ctx, it, t, can) { const [sx, sy] = P(it.x, it.y, 0); const pul = 0.5 + 0.5 * Math.sin(t * 3); ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = can ? `rgba(40,190,90,${0.6 + 0.4 * pul})` : 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(sx, sy, 20, 10, 0, 0, 7); ctx.stroke(); ctx.restore(); };
+// screen-space marker (CSS px): 44pt circle, drawn after characters so nobody covers it
+A.drawSpotMark = function (ctx, x, y, kind, can, t, cost, G) {
+  const pul = 0.5 + 0.5 * Math.sin(t * 3); const r = kind === 'up' ? 17 : 22 + (can ? pul * 1.5 : 0);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = can ? '#2fbf63' : 'rgba(120,110,140,.9)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${kind === 'up' ? 17 : 26}px "Baloo 2",sans-serif`; ctx.fillText(kind === 'up' ? '▲' : '+', x, y + 1);
+  if (cost) { const lab = (cost.glitter ? '✨' + cost.glitter + ' ' : '') + (cost.cash ? '$' + G.fmt(cost.cash) : ''); if (lab) { ctx.font = 'bold 12px "Baloo 2",sans-serif'; const w = ctx.measureText(lab).width + 12; ctx.fillStyle = can ? '#fff' : 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y + r - 2, w, 16, 8) : ctx.rect(x - w / 2, y + r - 2, w, 16); ctx.fill(); ctx.fillStyle = can ? '#1d8a45' : '#5b3a7a'; ctx.fillText(lab, x, y + r + 6.5); } }
+  ctx.textBaseline = 'alphabetic';
 };
 A.drawUpgradeBadge = function (ctx, it, t) { const [sx, sy] = P(it.x, it.y, 0); const b = Math.sin(t * 4) * 2; ctx.fillStyle = '#2fbf63'; ctx.beginPath(); ctx.arc(sx + 14, sy - 26 + b, 7, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('▲', sx + 14, sy - 26 + b); };
 A.drawTierPips = function (ctx, it, tier) { const [sx, sy] = P(it.x, it.y, 0); for (let i = 0; i < 5; i++) { ctx.fillStyle = i < tier ? '#ffcf3a' : 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.arc(sx - 10 + i * 5, sy + 6, 1.8, 0, 7); ctx.fill(); } };

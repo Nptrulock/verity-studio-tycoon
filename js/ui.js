@@ -15,8 +15,13 @@ let W = 0, H = 0, dpr = 1;
 function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
 window.addEventListener('resize', () => { resize(); clampCam(); });
 const WB = (() => { const E = window.VL.EXTENT; const pts = [[E.x0, E.y0], [E.x1, E.y0], [E.x1, E.y1], [E.x0, E.y1]].map(p => A.iso(p[0], p[1], 0)); return { x0: Math.min(...pts.map(p => p[0])) - 20, x1: Math.max(...pts.map(p => p[0])) + 20, y0: Math.min(...pts.map(p => p[1])) - E.top, y1: Math.max(...pts.map(p => p[1])) + 20 }; })(); // world bounds (px at z=1), from the layout
-function fitCam() { const F = window.VL.CAM; const z = Math.min(W / (F.fit[0] * A.TW / 2), (H - 90) / F.fit[1]); UI.cam.z = Math.max(0.35, Math.min(1.6, z)); const c = A.iso(F.center[0], F.center[1]); UI.cam.x = W / 2 - c[0] * UI.cam.z; UI.cam.y = H / 2 + 20 - c[1] * UI.cam.z; }
-function clampCam() { const z = UI.cam.z; const minX = W - WB.x1 * z - 40, maxX = -WB.x0 * z + 40, minY = H - WB.y1 * z - 40, maxY = -WB.y0 * z + 60; UI.cam.x = Math.max(Math.min(minX, maxX), Math.min(Math.max(minX, maxX), UI.cam.x)); UI.cam.y = Math.max(Math.min(minY, maxY), Math.min(Math.max(minY, maxY), UI.cam.y)); }
+// camera: portrait-first. Default zoom shows a room or two; you can pinch / wheel / +- out to the whole building.
+const zMin = () => Math.min(W / (WB.x1 - WB.x0), H / (WB.y1 - WB.y0)) * 0.98;
+const zMax = () => 3.2;
+UI.zMin = zMin;
+function fitCam(sh) { const F = window.VL.CAM; const z = Math.max(F.zoom[0], Math.min(F.zoom[1], Math.min(W, H * 0.85) / F.fitW)); UI.cam.z = Math.max(zMin(), Math.min(zMax(), z)); const c = A.iso(F.center[0], F.center[1]); UI.cam.x = W / 2 - c[0] * UI.cam.z; UI.cam.y = H * 0.52 - c[1] * UI.cam.z; clampCam(); }
+UI.fitCam = fitCam;
+function clampCam() { const z = UI.cam.z; const ax = (lo, hi, view, v) => { const a = view - hi * z, b = -lo * z; return a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)); }; UI.cam.x = ax(WB.x0, WB.x1, W, UI.cam.x); UI.cam.y = ax(WB.y0 - 40, WB.y1, H, UI.cam.y); }
 const toScreen = (gx, gy, h) => { const p = A.iso(gx, gy, h); return [p[0] * UI.cam.z + UI.cam.x, p[1] * UI.cam.z + UI.cam.y]; };
 UI.toScreen = toScreen;
 // static layer cache
@@ -30,6 +35,8 @@ function buildCache() {
 }
 
 // ---------- input ----------
+let spotMarks = [];
+UI.marks = () => spotMarks;
 const ptrs = new Map(); let drag = null, pinch = null, moved = false;
 cv.addEventListener('pointerdown', e => { SND.unlock(); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = false; if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: UI.cam.x, cy: UI.cam.y }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: UI.cam.z, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, cx: UI.cam.x, cy: UI.cam.y }; drag = null; } });
 cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
@@ -38,11 +45,13 @@ cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; pt
 const up = e => { const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (had && !moved && ptrs.size === 0 && drag) tap(e.clientX, e.clientY); if (ptrs.size === 0) drag = null; };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, UI.cam.z * (e.deltaY < 0 ? 1.1 : 0.9)); }, { passive: false });
-function zoomAt(mx, my, z, base) { z = Math.max(0.35, Math.min(3, z)); const b = base || { cx: UI.cam.x, cy: UI.cam.y, z: UI.cam.z, mx, my }; const wx = (b.mx - b.cx) / b.z, wy = (b.my - b.cy) / b.z; UI.cam.z = z; UI.cam.x = mx - wx * z; UI.cam.y = my - wy * z; clampCam(); }
+function zoomAt(mx, my, z, base) { z = Math.max(zMin(), Math.min(zMax(), z)); const b = base || { cx: UI.cam.x, cy: UI.cam.y, z: UI.cam.z, mx, my }; const wx = (b.mx - b.cx) / b.z, wy = (b.my - b.cy) / b.z; UI.cam.z = z; UI.cam.x = mx - wx * z; UI.cam.y = my - wy * z; clampCam(); }
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 function tap(x, y) {
   const S = G.S; if (!S) return;
+  // big on-screen spot markers always win (drawn above everyone, 44pt+)
+  { let bm = null, bdm = 1e9; for (const m of spotMarks) { const d = Math.hypot(x - m.x, y - m.y); if (d < m.hit && d < bdm) { bdm = d; bm = m; } } if (bm) { SND.play('tap'); if (bm.lock) showLockPop(bm.lock, x, y); else showItemPop(bm.it, x, y); return; } }
   // locked rooms
   for (const r in D.LOCKS) { if (S.unlocked[r]) continue; const R = D.ROOMS[r].r; const [sx, sy] = toScreen((R[0] + R[2]) / 2, (R[1] + R[3]) / 2, 0); if (Math.abs(x - sx) < 60 * UI.cam.z + 20 && Math.abs(y - sy) < 40 * UI.cam.z + 10) { SND.play('tap'); showLockPop(r, x, y); return; } }
   // maze door
@@ -52,8 +61,8 @@ function tap(x, y) {
   for (const c of G.chars) { if (c.hidden) continue; const [sx, sy] = toScreen(c.x, c.y, 16); const d = Math.hypot(x - sx, y - sy); const r = 18 * UI.cam.z + 6; if (d < r && d < bd) { bd = d; bestC = c; } }
   // spots
   let best = null, bs = 1e9;
-  for (const it of D.ITEMS) { if (!S.unlocked[it.room]) continue; const t = G.tier(it.id); const [sx, sy] = toScreen(it.x, it.y, t ? 14 : 8); const d = Math.hypot(x - sx, y - sy); const r = (it.art === 'sign' ? 60 : it.art === 'floor' ? 26 : 26) * UI.cam.z + 6; if (d < r && d < bs) { bs = d; best = it; } }
-  if (bestC && (!best || bd < bs * ((bestC.type === 'app' || bestC.type === 'teacher') ? 1 : 0.6))) { SND.play('tap'); charTap(bestC); return; }
+  for (const it of D.ITEMS) { if (!S.unlocked[it.room]) continue; const t = G.tier(it.id); const [sx, sy] = toScreen(it.x, it.y, t ? 14 : 8); const d = Math.hypot(x - sx, y - sy); const r = Math.max(30, (it.art === 'sign' ? 60 : 26) * UI.cam.z + 6); if (d < r && d < bs) { bs = d; best = it; } }
+  if (bestC && (!best || bd < bs * (bestC.type === 'app' ? 1 : 0.5))) { SND.play('tap'); charTap(bestC); return; }
   if (best) { SND.play('tap'); showItemPop(best, x, y); return; }
   hidePop();
 }
@@ -127,14 +136,15 @@ function refreshHud() {
   $('bBuild').classList.toggle('on', UI.buildMode);
   $('appDot').classList.toggle('on', S.applicants.length > 0);
   $('showDot').classList.toggle('on', S.showReady);
-  const g = D.GOALS[S.goal]; $('goalText').innerHTML = g ? `<b>Goal ${S.goal + 1}/${D.GOALS.length}</b><br>${esc(g.t)} <span style="color:#1e8a48">+$${g.r}</span>` : '<b>All goals done!</b><br>You run a real studio now. 🩰';
+  const g = D.GOALS[S.goal]; const up = G.unlockPath(); const nu = up.find(u => u.ok) || up[0]; const d = G.showDef();
+  $('goalText').innerHTML = (g ? `<b>Goal ${S.goal + 1}/${D.GOALS.length}</b> ${esc(g.t)} <span style="color:#1e8a48">+$${g.r}</span>` : '<b>All goals done!</b> You run a real studio now. 🩰') + `<small class="nx">${nu ? nu.i + ' Next: ' + esc(nu.t) + ' · ' + esc(nu.need) : ''}</small><small class="nx">🎭 ${esc(d.name)} · ${d.i + 1}/${d.n}</small>`;
   // alerts
   const al = $('alerts'); const html = S.events.map(e => { const ev = D.EVENTS.find(x => x.id === e.id); return `<div>${ev.icon} <span>${esc(ev.title)}</span><button data-fix="${e.id}" ${S.cash >= ev.fix ? '' : 'disabled'}>${ev.fix ? 'Fix $' + ev.fix : 'Reboot'}</button></div>`; }).join('');
   if (al._h !== html) { al.innerHTML = html; al._h = html; al.querySelectorAll('button').forEach(b => b.onclick = () => { if (G.fix(b.dataset.fix)) SND.play('build'); refreshHud(); }); }
   // banner
   const bn = $('banner'); const se = D.SEASONS[S.season];
-  if (S.showReady) { bn.className = 'hot'; bn.textContent = `🎭 SHOW DAY! Tap to raise the curtain on ${se.show}`; }
-  else { const days = 5 - S.dow; bn.className = ''; bn.textContent = `${se.icon} ${se.show} · ${days ? days + ' day' + (days > 1 ? 's' : '') + ' to Show Day' : 'Show after Saturday classes'} · Rehearsal ${Math.round(S.reh)}% · Costumes ${Math.round(S.cost)}%`; }
+  if (S.showReady) { bn.className = 'hot'; bn.textContent = `🎭 SHOW DAY! Tap to raise the curtain on ${G.showDef().name}`; }
+  else { const days = 5 - S.dow; bn.className = ''; bn.textContent = `${se.icon} ${G.showDef().name} · ${days ? days + ' day' + (days > 1 ? 's' : '') + ' to Show Day' : 'Show after Saturday classes'} · Rehearsal ${Math.round(S.reh)}% · Costumes ${Math.round(S.cost)}%`; }
 }
 UI.refreshHud = refreshHud;
 $('banner').onclick = () => { if (G.S.showReady) startShow(); else openShow(); };
@@ -182,11 +192,13 @@ function openClasses() {
       const lv = c.adult ? 'Adults' : c.lv[0] === c.lv[1] ? D.LEVELS[c.lv[0]] : `Levels ${D.ROMAN[c.lv[0]]}–${D.ROMAN[c.lv[1]]}`;
       const se = S.today.find(x => x.id === c.id) && classDay === S.dow ? S.today.find(x => x.id === c.id).st : null;
       const live = se === 'run' ? ' · <b style="color:#e0559a">dancing now!</b>' : se === 'done' ? ' · done today ✓' : se === 'cancel' ? ' · <b style="color:#b3203a">canceled</b>' : '';
-      h += `<div class="row ${locked ? 'off' : ''}"><div style="width:62px;font-weight:800;font-size:13px">${fmtTime(c.start)}<br><span class="s">${c.dur} min</span></div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">Studio ${c.room}${locked ? ' 🔒 locked' : ''} · ${lv} · ${G.enrolledIn(c.id)}/${G.cap(c)} dancers · $${c.priv ? 40 : (c.rate / 4).toFixed(2)}/class (${c.priv ? 'private' : '$' + c.rate + '/mo'})${c.ens ? ' · 🧥 Ensemble' : ''}${c.reh ? ' · 🎭 rehearsal' : ''}${live}</div><div class="s">${Object.keys(c.focus).map(k => D.STAT_ICON[k] + ' ' + D.STAT_NAME[k]).join(' · ')}</div></div>
+      h += `<div class="row ${locked ? 'off' : ''}"><div style="width:62px;font-weight:800;font-size:13px">${fmtTime(c.start)}<br><span class="s">${c.dur} min</span></div><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">Studio ${c.room}${locked ? ' 🔒 locked' : ''} · ${lv} · ${G.enrolledIn(c.id)}/${G.cap(c)} dancers · $${G.perClass(c)}/class (${c.priv ? 'private' : '$' + c.rate + '/mo'})${c.ens ? ' · 🧥 Ensemble' : ''}${c.reh ? ' · 🎭 rehearsal' : ''}${live}</div><div class="s">${Object.keys(c.focus).map(k => D.STAT_ICON[k] + ' ' + D.STAT_NAME[k]).join(' · ')}</div></div>
         <button class="tbtn ${tid ? '' : 'none'}" data-cyc="${c.id}">${tid ? face(tid) + D.TEACHER[tid].name + ' <span style="color:#f4a81c">' + qs + '</span>' : 'Needs a teacher!'}</button></div>`;
     });
-    const extras = D.CLASSES.filter(c => c.extra && !S.classes[c.id].on);
-    if (extras.length) { h += `<h4>✨ Add a class (branch out!)</h4>`; extras.forEach(c => { const ok = S.cash >= c.extra && G.stars() >= (c.stars || 0); h += `<div class="row"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${D.DAYS[c.day]} ${fmtTime(c.start)} · Studio ${c.room} · ${esc(c.blurb)}${c.stars ? ' · needs ★' + (c.stars + 1) : ''}</div></div><button class="btn" data-add="${c.id}" ${ok ? '' : 'disabled'}>$${G.fmt(c.extra)}</button></div>`; }); }
+    if (!cl.length) h += `<p class="s">No classes on ${D.DAYS[classDay]} yet. Add one below!</p>`;
+    // add classes: the schedule starts with ONE class and grows as the studio levels up
+    const adds = D.CLASSES.filter(c => !S.classes[c.id].on).sort((a, b) => (a.stars - b.stars) || (a.add - b.add) || (a.day - b.day) || (a.start - b.start));
+    if (adds.length) { h += `<h4>✨ Add a class (${G.classCount()} on the schedule · more open at higher studio ★)</h4>`; adds.slice(0, 24).forEach(c => { const room = G.roomOf(c); const ok = G.canAddClass(c.id); const why = !S.unlocked[room] ? ' · 🔒 unlock ' + D.ROOMS[room].name + ' first' : G.stars() < c.stars ? ' · needs studio ★' + (c.stars + 1) : ''; const lv = c.adult ? 'Adults' : c.lv[0] === c.lv[1] ? D.LEVELS[c.lv[0]] : `Levels ${D.ROMAN[c.lv[0]]}–${D.ROMAN[c.lv[1]]}`; h += `<div class="row ${ok ? '' : 'off'}"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${D.DAYS[c.day]} ${fmtTime(c.start)} · Studio ${c.room} · ${lv}${c.blurb ? ' · ' + esc(c.blurb) : ''}${why}</div></div><button class="btn" data-add="${c.id}" ${ok ? '' : 'disabled'}>$${G.fmt(c.add)}</button></div>`; }); if (adds.length > 24) h += `<p class="s">…and ${adds.length - 24} more as the studio grows.</p>`; }
     sheetBody.innerHTML = h;
     bind('[data-day]', b => { classDay = +b.dataset.day; rerender(); });
     bind('[data-cyc]', b => { G.cycleTeacher(b.dataset.cyc); SND.play('tap'); rerender(); });
@@ -258,12 +270,13 @@ function openTeacher(tid) {
 // Show / season
 function openShow() {
   openSheet(() => {
-    const S = G.S; const se = D.SEASONS[S.season]; const r = G.showScore();
+    const S = G.S; const se = D.SEASONS[S.season]; const r = G.showScore(); const d = r.def; const st = G.showStars(r.score, d.thr);
     let h = `<h2>${se.icon} ${se.name}</h2><p>${esc(se.blurb)}</p>
+      <div class="row"><span style="font-size:24px">🎭</span><div class="grow"><div class="t">This week: ${esc(d.name)} <span class="s">· version ${d.i + 1} of ${d.n}</span></div><div class="s">${se.tiers.map((t, i) => i < d.i ? '✅ ' + esc(t.n) : i === d.i ? '👉 <b>' + esc(t.n) + '</b>' : '🔒 ' + esc(t.n)).join(' · ')}</div><div class="s">${d.next ? `Score ★★ (${d.thr}+) to master it and add <b>${esc(d.next.n)}</b> next week.` : `The full show! Score ★★ (${d.thr}+) to finish the season and start the next show.`}</div></div></div>
       <div class="statline" style="grid-template-columns:150px 1fr 40px"><span>🎭 Rehearsal</span><div class="bar"><div style="width:${S.reh}%"></div></div><b>${Math.round(S.reh)}%</b></div>
       <div class="statline" style="grid-template-columns:150px 1fr 40px"><span>🧥 Costumes</span><div class="bar"><div style="width:${S.cost}%"></div></div><b>${Math.round(S.cost)}%</b></div>
       <div class="statline" style="grid-template-columns:150px 1fr 40px"><span>🩰 Cast talent</span><div class="bar"><div style="width:${r.tal}%"></div></div><b>${r.tal}</b></div>
-      <p class="s">Show Day is Saturday after classes: <b>${esc(se.show)}</b> in Studio A. Score now: <b>${r.score}/100</b> (35 = ★, 60 = ★★, 80 = ★★★). Cast: ${r.cast.length} dancers (VBE Ensemble first). Roles: ${se.roles.map(esc).join(', ')}.</p>
+      <p class="s">Show Day is Saturday after classes: <b>${esc(se.show)}</b> in Studio A. Score now: <b>${r.score}/100</b> ${'★'.repeat(st)}${'☆'.repeat(3 - st)} (${Math.max(0, d.thr - 22)} = ★, ${d.thr} = ★★, ${d.thr + 18} = ★★★). Cast: ${r.cast.length} dancers (VBE Ensemble first; this version needs about ${r.need}). Roles: ${d.roles.map(esc).join(', ')}.</p>
       <p class="s">Raise rehearsal with Tuesday VBE rehearsals and rehearsal classes. Raise costumes with racks, the ribbon station, the costume maze, and sewing ribbons below.</p>
       <button class="btn alt" id="sew">🧵 Sew pointe ribbons (tap tap tap!)</button> ${S.showReady ? '<button class="btn" id="go">🎭 Raise the curtain!</button>' : ''}
       <h4>🚐 Community tour (2 per season)</h4><p class="s">Take a few dancers out to perform. Costs teacher energy, earns smiles and new families.</p>`;
@@ -285,6 +298,7 @@ function cardHTML(tid, vid, owned, extra) {
   return `<div class="card ${owned ? '' : 'lock'} ${extra || ''}" data-card="${tid}:${vid}" style="background:linear-gradient(160deg,${v.bg[0]},${v.bg[1]});border-color:${R.color}"><span class="bd">${v.badge}</span>${owned ? `<span class="cnt">×${owned}</span>` : ''}<img src="${t.img}" alt=""><b>${t.name}</b><span>${esc(D.CARD_TITLES[tid][v.r])}</span><span style="color:${R.color};font-weight:800">${R.name}</span><span class="pw">⚔ ${G.fmt(G.cardPower(tid, vid))}</span></div>`;
 }
 function openCodex() {
+  if (!G.codexOpen()) { toast('🃏 The Teacher Card Codex opens at studio ★2 (collect 150 smiles).', 'warn'); return; }
   hidePop(); UI.overlay = true; const over = $('over'); over.classList.remove('hide');
   const render = () => {
     const S = G.S;
@@ -308,14 +322,14 @@ function openCodex() {
 }
 UI.openCodex = openCodex;
 function openAch() {
-  openSheet(() => { const S = G.S; let h = `<h2>🏆 Achievements (${Object.keys(S.ach).length}/${D.ACH.length})</h2><p class="s">Each one gives +2 glitter.</p><div class="grid2">`; D.ACH.forEach(a => h += `<div class="row ${S.ach[a.id] ? '' : 'off'}"><span style="font-size:26px">${S.ach[a.id] ? a.i : '🔒'}</span><div class="grow"><div class="t">${a.t}</div><div class="s">${a.d}</div></div></div>`); h += `</div><h4>📋 Goals</h4>`; D.GOALS.forEach((g, i) => h += `<div class="row ${i < S.goal ? '' : 'off'}"><span>${i < S.goal ? '✅' : i === S.goal ? '👉' : '⬜'}</span><div class="grow">${esc(g.t)}</div><b>+$${g.r}</b></div>`); sheetBody.innerHTML = h; });
+  openSheet(() => { const S = G.S; let h = `<h2>🏆 Achievements (${Object.keys(S.ach).length}/${D.ACH.length})</h2><p class="s">Each one gives +2 glitter.</p><div class="grid2">`; D.ACH.forEach(a => h += `<div class="row ${S.ach[a.id] ? '' : 'off'}"><span style="font-size:26px">${S.ach[a.id] ? a.i : '🔒'}</span><div class="grow"><div class="t">${a.t}</div><div class="s">${a.d}</div></div></div>`); h += `</div><h4>🔓 Unlock path</h4>` + G.unlockPath().map(u => `<div class="row ${u.ok ? '' : 'off'}"><span style="font-size:20px">${u.i}</span><div class="grow"><div class="t">${esc(u.t)}</div><div class="s">${esc(u.need)}</div></div>${u.ok ? '<b style="color:#1e8a48">ready!</b>' : ''}</div>`).join('') + `<h4>📋 Goals</h4>`; D.GOALS.forEach((g, i) => h += `<div class="row ${i < S.goal ? '' : 'off'}"><span>${i < S.goal ? '✅' : i === S.goal ? '👉' : '⬜'}</span><div class="grow">${esc(g.t)}</div><b>+$${g.r}</b></div>`); sheetBody.innerHTML = h; });
 }
 function openSettings() {
   openSheet(() => { const S = G.S; sheetBody.innerHTML = `<h2>⚙️ Settings</h2>
     <div class="row"><div class="grow"><div class="t">Sound effects</div></div><button class="btn ${S.settings.mute ? 'ghost' : ''}" id="sMute">${S.settings.mute ? 'Off' : 'On'}</button></div>
     <div class="row"><div class="grow"><div class="t">Music box</div><div class="s">An original little waltz (no copyrighted music).</div></div><button class="btn ${S.settings.music ? '' : 'ghost'}" id="sMus">${S.settings.music ? 'On' : 'Off'}</button></div>
     <div class="row"><div class="grow"><div class="t">Start a brand-new studio</div><div class="s">Hold the button for 2 seconds. This erases this save.</div></div><button class="btn ghost" id="sReset">Hold to reset</button></div>
-    <h4>About</h4><p class="s">A fun, made-for-Verity game about running Verity Ballet at 2173 W Main St, Suite A, Lowell, MI. Teachers are the real Verity faculty (photos from verityballet.com). Every student is a made-up character. Class names, prices and schedule are based on verityballet.com and branch out for fun. No ads, no timers, no real money.</p><p class="fine">Build ${esc(window.APP_BUILD || 'dev')}</p>`;
+    <h4>About</h4><p class="s">A fun, made-for-Verity game about running Verity Ballet at 2173 W Main St, Suite A, Lowell, MI. Teachers are the real Verity faculty (photos from verityballet.com). Every student is a made-up character. Class names and the schedule are inspired by verityballet.com and branch out for fun. All prices are made-up, rounded game numbers. No ads, no timers, no real money.</p><p class="fine">Build ${esc(window.APP_BUILD || 'dev')}</p>`;
     $('sMute').onclick = () => { S.settings.mute = !S.settings.mute; SND.setMuted(S.settings.mute); G.save(); rerender(); };
     $('sMus').onclick = () => { S.settings.music = !S.settings.music; SND.setMusic(S.settings.music); SND.music(S.settings.music); G.save(); rerender(); };
     let ht = null; const rb = $('sReset');
@@ -329,11 +343,14 @@ $('bShow').onclick = () => G.S.showReady ? startShow() : openShow(); $('bMaze').
 UI.open = { build: openBuild, classes: openClasses, dancers: openDancers, teachers: openTeachers, show: openShow, ach: openAch, settings: openSettings, student: openStudent, teacher: openTeacher };
 
 // ---------- goal pointer ----------
+const GOAL_ITEM = { kiosk: 'kiosk1', barre: 'barreA1', glitter: 'sign', floorA: 'marleyA', floorLobby: 'floorLobby', couch: 'couch' };
 function goalTarget() {
   const S = G.S; const g = D.GOALS[S.goal]; if (!g) return null;
   const it = id => { const i = D.ITEM[id]; return [i.x, i.y, 40]; };
   switch (g.id) {
     case 'kiosk': return it('kiosk1'); case 'barre': return it('barreA1'); case 'glitter': return it('sign');
+    case 'floorA': return it('marleyA'); case 'floorLobby': return it('floorLobby');
+    case 'studioB': { const r = D.ROOMS.studioB.r; return S.unlocked.studioB ? null : [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 30]; }
     case 'couch': { const r = D.ROOMS.lounge.r; return S.unlocked.lounge ? it('couch') : [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 30]; }
     case 'maze': { const r = D.ROOMS.storage.r; return S.unlocked.storage ? [D.MAZE_DOOR.x, D.MAZE_DOOR.y, 70] : [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 30]; }
     case 'enroll3': { const a = G.chars.find(c => c.type === 'app' && !c.path.length); return a ? [a.x, a.y, 60] : null; }
@@ -342,6 +359,7 @@ function goalTarget() {
 }
 
 // ---------- render ----------
+function groundColor(S) { const m = S.time; return m >= 20 * 60 ? '#6d6a78' : m >= 18 * 60 ? '#b9aea6' : '#d8cfc0'; }
 function skyColor(S) { const m = S.time; if (m >= 20 * 60) return ['#1b1f4a', '#3a2c6a']; if (m >= 18 * 60) return ['#f39a7a', '#7b5aa8']; return ['#bfe6f7', '#e8f5ff']; }
 let last = performance.now(), hudT = 0;
 function frame(now) {
@@ -357,29 +375,34 @@ function frame(now) {
 }
 function draw(S, t) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sk = skyColor(S); const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = groundColor(S); ctx.fillRect(0, 0, W, H);
   if (cacheDirty || !cache) buildCache();
   const z = UI.cam.z;
   ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * UI.cam.x, dpr * UI.cam.y);
   ctx.drawImage(cache, WB.x0, WB.y0, WB.x1 - WB.x0, WB.y1 - WB.y0);
   A.drawDecor(ctx, S, G, t);
-  // empty spots
-  { const empt = D.ITEMS.filter(it => S.unlocked[it.room] && !G.tier(it.id)); const faint = new Set(empt.filter(it => !G.canBuild(it.id)).sort((a, b) => G.costOf(a.id).cash - G.costOf(b.id).cash).slice(0, 4).map(i => i.id));
-    for (const it of empt) { const can = G.canBuild(it.id); if (UI.buildMode || can || faint.has(it.id) || UI.sel === it.id) A.drawSpot(ctx, it, z, t, can); } }
+  // empty spots: faint floor ring here; the big tappable marker is drawn in screen space at the end
+  const marks = []; spotMarks = marks;
+  { // outside Build mode only a few spots glow (the goal's spot + the cheapest ones), so the floor never turns into a sea of buttons
+    const empt = D.ITEMS.filter(it => S.unlocked[it.room] && !G.tier(it.id)); const gi = GOAL_ITEM[(D.GOALS[S.goal] || {}).id];
+    const cheap = empt.slice().sort((a, b) => G.costOf(a.id).cash - G.costOf(b.id).cash); const show = new Set(cheap.filter(it => G.canBuild(it.id)).slice(0, 3).map(i => i.id)); if (!show.size) cheap.slice(0, 2).forEach(i => show.add(i.id)); if (gi) show.add(gi);
+    for (const it of empt) { const can = G.canBuild(it.id); if (UI.buildMode || show.has(it.id) || UI.sel === it.id) { A.drawSpotRing(ctx, it, t, can); marks.push({ it, can, kind: 'new', wx: it.x, wy: it.y }); } } }
   // maze door (glows)
   if (S.unlocked.storage) { const MD = D.MAZE_DOOR; const at = MD.axis === 'w' ? [MD.c, MD.a] : [MD.a, MD.c]; ctx.fillStyle = `hsl(${(t * 60) % 360},70%,60%)`; A.wallRect(ctx, MD.axis, MD.c, MD.a - 0.45, MD.a + 0.45, 0, 54, ctx.fillStyle, '#3b2346'); A.emoji(ctx, '❓', at[0], at[1], 62 + Math.sin(t * 3) * 3, 16); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px "Baloo 2",sans-serif'; ctx.textAlign = 'center'; const p = A.iso(at[0], at[1], 28); ctx.fillText('DO NOT', p[0], p[1] - 4); ctx.fillText('ENTER?', p[0], p[1] + 6); }
   // sorted items + characters
   const list = [];
-  for (const it of D.ITEMS) { const tier = G.tier(it.id); if (!tier || !S.unlocked[it.room] || it.art === 'floor') continue; list.push({ d: it.wall && it.room !== 'out' ? -100 + it.x + it.y : it.x + it.y + (it.art === 'lights' ? 40 : 0), it, tier }); }
-  for (const c of G.chars) if (!c.hidden) list.push({ d: c.x + c.y + 0.05, c });
+  for (const it of D.ITEMS) { const tier = G.tier(it.id); if (!tier || !S.unlocked[it.room] || it.art === 'floor') continue; list.push({ d: it.wall && it.room !== 'out' ? -1e4 + A.depth(it.x, it.y) : A.depth(it.x, it.y) + (it.art === 'lights' ? 2000 : 0), it, tier }); }
+  for (const c of G.chars) if (!c.hidden) list.push({ d: A.depth(c.x, c.y) + 1, c });
   list.sort((a, b) => a.d - b.d);
   for (const e of list) {
     if (e.it) {
       const popfx = G.fx.find(f => f.k === 'pop' && f.id === e.it.id);
       if (popfx) { const k = popfx.t / popfx.life; const s = k < 1 ? 1 + Math.sin(k * Math.PI) * 0.35 - (1 - k) * 0.25 * (k < 0.3 ? 1 : 0) : 1; const [px, py] = A.iso(e.it.x, e.it.y, 0); ctx.save(); ctx.translate(px, py); ctx.scale(s, s); ctx.translate(-px, -py); A.drawItem(ctx, e.it, e.tier, G, t, S); ctx.restore(); }
       else A.drawItem(ctx, e.it, e.tier, G, t, S);
-      if (UI.buildMode || UI.sel === e.it.id) { A.drawTierPips(ctx, e.it, e.tier); if (G.canBuild(e.it.id)) A.drawUpgradeBadge(ctx, e.it, t); }
-    } else A.drawChar(ctx, e.c, t, S);
+      if (UI.buildMode || UI.sel === e.it.id) { A.drawTierPips(ctx, e.it, e.tier); if (G.canBuild(e.it.id) && e.it.art !== 'floor') marks.push({ it: e.it, can: true, kind: 'up', wx: e.it.x, wy: e.it.y }); }
+    } else { // dancers near an open spot fade so they never hide it
+      const near = marks.some(m => Math.abs(m.wx - e.c.x) < 1.1 && Math.abs(m.wy - e.c.y) < 1.1);
+      if (near) { ctx.save(); ctx.globalAlpha = 0.4; A.drawChar(ctx, e.c, t, S); ctx.restore(); } else A.drawChar(ctx, e.c, t, S); }
   }
   // locked rooms
   for (const r in D.LOCKS) if (!S.unlocked[r]) A.drawLock(ctx, r, S, G, t, S.cash >= D.LOCKS[r].cost && G.stars() >= D.LOCKS[r].stars);
@@ -395,9 +418,18 @@ function draw(S, t) {
   // goal arrow
   const gt = goalTarget(); if (gt) { const [sx, sy] = A.iso(gt[0], gt[1], gt[2] + 18 + Math.abs(Math.sin(t * 4)) * 10); ctx.font = '22px "Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👇', sx, sy); }
   // night tint
-  if (S.time >= 19 * 60) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(30,20,80,.12)'; ctx.fillRect(0, 0, W, H); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (S.time >= 19 * 60) { ctx.fillStyle = 'rgba(30,20,80,.12)'; ctx.fillRect(0, 0, W, H); }
+  // floor upgrades (whole-room items) get a marker at the room's label spot in build mode
+  if (UI.buildMode) for (const it of D.ITEMS) if (it.art === 'floor' && S.unlocked[it.room] && G.tier(it.id) && G.canBuild(it.id)) marks.push({ it, can: true, kind: 'up', wx: it.x, wy: it.y });
+  // big screen-space spot markers, always on top of characters (radius 22 CSS px = 44pt target)
+  const ms = Math.max(0.6, Math.min(1, z / 1.3));
+  for (const m of marks) { const [sx, sy] = toScreen(m.wx, m.wy, 10); m.x = sx; m.y = sy - 18 * ms; m.hit = 30 * ms + 4; if (sx < -30 || sy < -30 || sx > W + 30 || sy > H + 30) continue; ctx.save(); ctx.translate(m.x, m.y); ctx.scale(ms, ms); A.drawSpotMark(ctx, 0, 0, m.kind, m.can, t, G.costOf(m.it.id), G); ctx.restore(); }
+  for (const r in D.LOCKS) if (!S.unlocked[r]) { const R = D.ROOMS[r].r; const [sx, sy] = toScreen((R[0] + R[2]) / 2, (R[1] + R[3]) / 2, 0); marks.push({ lock: r, x: sx, y: sy, hit: 44 }); }
 }
 UI.draw = () => draw(G.S, performance.now() / 1000);
+UI.zoomBy = f => zoomAt(W / 2, H / 2, UI.cam.z * f);
+$('zIn').onclick = () => UI.zoomBy(1.25); $('zOut').onclick = () => UI.zoomBy(0.8); $('zFit').onclick = () => fitCam();
 
 // ---------- boot ----------
 function start() {

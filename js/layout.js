@@ -15,10 +15,10 @@ L.size = [32.8, 13];
 // ---- rooms: r = main rect [x0,y0,x1,y1]; more = extra rects of the same room (L-shapes) ----
 L.ROOMS = {
   out:      { name: 'Outside · 2173 W Main St', code: '', r: [32.8, -1, 42, 14.6], floor: 'walk' },
-  lobby:    { name: 'Entry & Waiting Hall', code: '101 Entry · open front + hall', r: [16.77, 10, 30.63, 13], more: [[30.63, 7.67, 32.8, 13]], floor: 'wood', wall: '#a9dcc9' },
+  lobby:    { name: 'Entry & Waiting Hall', code: '101 Entry · open front + hall', r: [16.77, 10, 30.63, 13], more: [[30.63, 7.67, 32.8, 13]], floor: 'tiered', wall: '#a9dcc9' },
   studioA:  { name: 'Studio A', code: '102 · gray Marley · 30\' x 41\'', r: [16.77, 0, 30.63, 10], more: [[30.63, 0, 32.8, 7.67]], floor: 'marleyA', wall: '#f4f2ee' },
   studioB:  { name: 'Studio B', code: '103 · speckled Marley · 25\' x 38\'', r: [3.9, 0, 16.77, 8.33], floor: 'marleyB', wall: '#f4f2ee' },
-  hall:     { name: 'Hall in front of Studio B', code: 'posters, bench, coffee', r: [9.77, 8.33, 16.77, 13], more: [[0, 8.33, 9.77, 10.33]], floor: 'wood', wall: '#a9dcc9' },
+  hall:     { name: 'Hall in front of Studio B', code: 'posters, bench, coffee', r: [9.77, 8.33, 16.77, 13], more: [[0, 8.33, 9.77, 10.33]], floor: 'tiered', wall: '#a9dcc9' },
   changing: { name: 'Dressing Room', code: '104', r: [5.87, 10.33, 9.77, 13], floor: 'concrete', wall: '#e8d9ef' },
   lounge:   { name: 'Teacher Lounge', code: '105 · between the dressing room and bathroom', r: [2.17, 10.33, 5.87, 13], floor: 'concrete', wall: '#fbe7c6' },
   restroom: { name: 'Bathroom', code: '108', r: [0, 10.33, 2.17, 13], floor: 'tile', wall: '#bfe6e6' },
@@ -26,7 +26,7 @@ L.ROOMS = {
   mech:     { name: 'Mech Room', code: '107', r: [0, 0, 3.9, 3.8], floor: 'concrete', wall: '#cfd2d6' },
   storage:  { name: 'Costume Storage', code: 'the back hall past the bathroom', r: [2.03, 3.8, 3.9, 8.33], more: [[0, 3.8, 2.03, 5.27]], floor: 'concrete', wall: '#5b4a7a' },
 };
-L.LOCKS = { studioB: { cost: 400, stars: 0 }, lounge: { cost: 250, stars: 0 }, storage: { cost: 600, stars: 1 } };
+L.LOCKS = { lounge: { cost: 500, stars: 0 }, studioB: { cost: 1000, stars: 1 }, storage: { cost: 1000, stars: 1 } }; // round game prices; stars = studio level index (★2 = 1)
 L.ROOM_NUM = { lobby: '101', studioA: '102', studioB: '103', changing: '104', lounge: '105', elec: '106', mech: '107', restroom: '108' };
 L.ROOM_ORDER = ['mech', 'elec', 'storage', 'restroom', 'lounge', 'changing', 'hall', 'studioB', 'studioA', 'lobby', 'out'];
 L.PLATES = { lobby: [32.75, 9.9, 40, 'w'], studioA: [17.4, 10, 42], studioB: [16.0, 8.33, 42], changing: [9.77, 11.7, 42, 'w'], lounge: [4.0, 10.33, 42], restroom: [1.1, 10.33, 42], elec: [1.0, 8.33, 42], mech: [1.0, 3.8, 42] }; // room-number plates by each door
@@ -117,10 +117,10 @@ L.ITEM_POS = {
   tree: ['lobby', 26.3, 11.4], mural: ['lobby', 20.0, 12.97, { wall: 'n' }], merch: ['lobby', 17.25, 12.75, { wall: 'n' }], woodsign: ['lobby', 29.9, 12.97, { wall: 'n' }],
   coffee: ['hall', 10.4, 12.55], poster1: ['hall', 11.2, 13.07, { wall: 'n' }], poster2: ['hall', 13.0, 13.07, { wall: 'n' }], poster3: ['hall', 14.8, 13.07, { wall: 'n' }],
   hbench: ['hall', 12.8, 12.6], water: ['hall', 6.6, 10.0],
-  barreA1: ['studioA', 23.7, 0.35, { axis: 'x', len: 9 }], mirrorA: ['studioA', 23.7, 0.08, { len: 11, wall: 'n' }], barreA2: ['studioA', 17.1, 5.0, { axis: 'y', len: 6 }],
-  marleyA: ['studioA', 24, 6], speakerA: ['studioA', 30.0, 0.7], cubbyA: ['studioA', 31.8, 0.8], stoolsA: ['studioA', 28.4, 0.7], lightsA: ['studioA', 24, 5],
+  barreA1: ['studioA', 27.9, 9.62, { axis: 'x', len: 4.6 }], /* side wall (lobby window wall): the mirror wall stays clear */ mirrorA: ['studioA', 23.7, 0.08, { len: 11, wall: 'n' }], barreA2: ['studioA', 17.1, 5.0, { axis: 'y', len: 6 }],
+  marleyA: ['studioA', 21.6, 6.6], floorLobby: ['lobby', 18.6, 11.4], floorHall: ['hall', 14.6, 9.4], speakerA: ['studioA', 30.0, 0.7], cubbyA: ['studioA', 31.8, 0.8], stoolsA: ['studioA', 28.4, 0.7], lightsA: ['studioA', 24, 5],
   barreB: ['studioB', 4.25, 4.2, { axis: 'y', len: 6 }], mirrorB: ['studioB', 10.3, 0.08, { len: 9, wall: 'n' }], portable: ['studioB', 10.3, 6.2, { axis: 'x', len: 3 }],
-  ballrack: ['studioB', 14.6, 0.45], mat: ['studioB', 7.0, 6.9], stripebench: ['studioB', 16.2, 7.6], marleyB: ['studioB', 10.3, 4.5], speakerB: ['studioB', 4.6, 0.7],
+  ballrack: ['studioB', 14.6, 0.45], mat: ['studioB', 7.0, 6.9], stripebench: ['studioB', 16.2, 7.6], marleyB: ['studioB', 13.4, 6.4], speakerB: ['studioB', 4.6, 0.7],
   cubbiesC: ['changing', 6.6, 12.6], bunmirror: ['changing', 8.5, 12.7], ribbon: ['changing', 6.5, 10.9], benchC: ['changing', 8.2, 11.0],
   couch: ['lounge', 4.3, 12.0], fridge: ['lounge', 2.6, 12.6], snacks: ['lounge', 5.4, 12.6], tank: ['lounge', 3.5, 12.75], lamp: ['lounge', 5.5, 10.75],
   art: ['lounge', 2.3, 11.4, { wall: 'w' }], karaoke: ['lounge', 5.3, 11.6], footspa: ['lounge', 2.9, 10.9], piggy: ['lounge', 4.4, 10.75],
@@ -131,7 +131,9 @@ L.ITEM_POS = {
 L.REMOVED_ITEMS = ['odesk']; // the old front office is gone (Noah: "just open"); admin lives in the menus
 
 // camera framing (grid coords) and world extent for the static cache
-L.CAM = { center: [19.5, 7.2], fit: [47, 860] }; // fit = [tiles across (x+y), px tall]
+// portrait projection: x (rear -> storefront) runs down the screen, y (right wall -> left wall) runs right -> left
+L.PROJ = { x: [8, 24], y: [-30, 10] };
+L.CAM = { center: [27.6, 11.0], fitW: 440, zoom: [1.35, 2.2] }; // default view: storefront, lobby and Studio A; fitW = world px across at default zoom
 L.EXTENT = { x0: -0.5, y0: -1.8, x1: 42.2, y1: 14.8, top: 120 };
 window.VL = L;
 })();

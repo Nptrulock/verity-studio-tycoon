@@ -31,9 +31,11 @@ D.ITEMS = [
   I('teal_chairs', 'lobby', 5.4, 6.6, 'Teal Chairs at the Viewing Window', 80, { comfort: 2, smile: 1 }, ['A Stool by a Peephole', 'Teal Chairs at the Window', 'Wood-Framed Viewing Window', 'Window + Padded Teal Chairs', 'IMAX Viewing Window'], { art: 'chairs', color: '#2fb3b0', len: 3.6, axis: 'y' }),
   I('tree', 'lobby', 3.1, 5.6, 'Rope-Wrapped Tree Column', 90, { comfort: 1, curb: 1, smile: 1 }, ['Plain Pillar', 'Rope-Wrapped Column', 'Column + Stump Table', 'Column with Fairy Lights', 'Enchanted Talking Tree'], { art: 'tree' }),
   I('mural', 'lobby', 0, 0, '1 Peter 4:10 Mural', 120, { smile: 2, curb: 1 }, ['Pencil Sketch on Mint', 'Hand-Lettered Verse', 'Verse + Watercolor Flowers', 'Full Mural with Splash Halos', 'Mural in Golden-Hour Light'], { art: 'mural', note: 'As each has received a gift, use it to serve one another, as good stewards of God\'s grace. (1 Peter 4:10)' }),
-  I('merch', 'lobby', 0, 0, 'Wall Merch Rack', 100, { merch: 1 }, ['Box of T-Shirts', 'Wall Rail of Pointe-Shoe Hoodies', 'Hoodies + Ensemble Jackets ($35)', 'Rail + Wire Shelf (Totes, Sunflower)', 'Merch Rack with Its Own Spotlight'], { art: 'merch', note: 'Purple pointe-shoe hoodies, Ensemble jackets and Verity totes. Earns a little merch money all day.' }),
+  I('merch', 'lobby', 0, 0, 'Wall Merch Rack', 100, { merch: 1 }, ['Box of T-Shirts', 'Wall Rail of Pointe-Shoe Hoodies', 'Hoodies + Ensemble Jackets', 'Rail + Wire Shelf (Totes, Sunflower)', 'Merch Rack with Its Own Spotlight'], { art: 'merch', note: 'Purple pointe-shoe hoodies, Ensemble jackets and Verity totes. Earns a little merch money all day.' }),
   I('woodsign', 'lobby', 3.6, 3.15, 'EST 2023 Wood Sign', 70, { curb: 1, smile: 1 }, ['Sticky Note', 'Round Wood Sign · EST 2023', 'Gold-Leaf Wood Sign', 'Wood Sign with a Spotlight', 'Wood Sign in a Museum Case'], { art: 'woodsign', wall: 'n' }),
+  I('floorLobby', 'lobby', 0, 0, 'Entry & Waiting Hall Floor', 100, { comfort: 1.5, curb: 1, reg: 0.5 }, ['Wood-Look Plank', 'Warm Oak Plank', 'Herringbone Oak', 'Herringbone + Purple Runner', 'Marble with Gold Inlay'], { art: 'floor', note: 'Starts as sealed concrete. Nicer floors make families linger and sign up.' }),
   // hall
+  I('floorHall', 'hall', 0, 0, 'Hallway Floor', 100, { smile: 1, safety: 1, merch: 0.5 }, ['Wood-Look Plank', 'Warm Oak Plank', 'Checkerboard Tile', 'Purple Runner Carpet', 'Marble with Gold Inlay'], { art: 'floor', note: 'Starts as sealed concrete. A happy hallway on the way to class.' }),
   I('coffee', 'hall', 6.7, 3.55, 'Coffee Station', 70, { regen: 2 }, ['Jar of Instant Coffee', 'Drip Coffee Maker', 'Black Espresso Machine', 'Barista Bot', 'Coffee Fountain'], { art: 'coffee', note: 'Right by the changing room. It breaks sometimes.' }),
   I('poster1', 'hall', 9.5, 3.12, 'Poster: The Nutcracker', 50, { smile: 1, show: 1 }, ['Printout', 'Framed Poster', 'Lit Frame', 'Signed by the Cast', 'Animated Poster'], { art: 'poster', wall: 'n', color: '#b3203a' }),
   I('poster2', 'hall', 13, 3.12, 'Poster: The Little Mermaid', 50, { smile: 1, show: 1 }, ['Printout', 'Framed Poster', 'Lit Frame', 'Signed by the Cast', 'Animated Poster'], { art: 'poster', wall: 'n', color: '#1e7fb8' }),
@@ -44,7 +46,7 @@ D.ITEMS = [
   I('barreA1', 'studioA', 10.5, 5.35, 'Wall Barre', 60, { qA: 2 }, ['Broomstick on Two Chairs', 'Wood Barre', 'Double Wood Barre', 'Polished Maple Barre', 'Golden Barre of Destiny'], { art: 'barre', axis: 'x', len: 6, start: 0 }),
   I('mirrorA', 'studioA', 10.5, 5.08, 'Mirror Wall', 90, { qA: 2 }, ['Hand Mirror', 'One Mirror Panel', 'Full Mirror Wall', 'Spotless Mirror Wall', 'Mirror That Compliments You'], { art: 'mirror', wall: 'n', len: 7 }),
   I('barreA2', 'studioA', 14.65, 7.5, 'Wall Barre #2', 120, { qA: 1.5, capA: 1 }, ['Broomstick on Two Chairs', 'Wood Barre', 'Double Wood Barre', 'Polished Maple Barre', 'Golden Barre of Destiny'], { art: 'barre', axis: 'y', len: 4 }),
-  I('marleyA', 'studioA', 11, 8.6, 'Studio A Floor', 150, { qA: 2, safety: 2 }, ['Sealed Concrete (ouch)', 'Gray Marley', 'Sprung Floor + Marley', 'Pro Marley', 'Cloud-Sprung Marley'], { art: 'floor', start: 1 }),
+  I('marleyA', 'studioA', 11, 8.6, 'Studio A Floor', 100, { qA: 2, safety: 2, smile: 0.5 }, ['Basic Gray Marley', 'Sprung Floor + Marley', 'Black Show Floor', 'Fancy Show Floor (Gold Border)', 'Opera-House Stage Floor'], { art: 'floor', note: 'Starts as bare concrete (ouch). Every floor tier means happier feet and fewer rolled ankles.' }),
   I('speakerA', 'studioA', 7.0, 9.4, 'Studio A Speaker', 70, { qA: 1.5 }, ['Phone in a Cup', 'Black Speaker', 'Stereo', 'Surround Sound', 'Live Pianist Robot'], { art: 'speaker' }),
   I('cubbyA', 'studioA', 14.4, 9.4, 'Cubbies & Bins', 80, { capA: 2 }, ['Pile on the Floor', 'Bins', 'Cubby Shelf', 'Labeled Cubbies', 'Self-Sorting Cubbies'], { art: 'cubby' }),
   I('stoolsA', 'studioA', 13.4, 5.5, 'Portable Stools', 60, { qA: 0.5, capA: 1 }, ['The Floor', 'Wood Stools', 'Stools + Mirror Ledge', 'Padded Stools', 'Tiny Thrones'], { art: 'stools' }),
@@ -56,7 +58,7 @@ D.ITEMS = [
   I('ballrack', 'studioB', 23.6, 5.4, 'Exercise Ball Rack', 80, { qB: 1, strength: 1 }, ['One Ball', 'Wall Rack of Balls', 'Ball Rack + Bands', 'Pilates Corner', 'Ball Pit (for Science)'], { art: 'balls' }),
   I('mat', 'studioB', 22.2, 9.2, 'Blue Floor Mat', 50, { qB: 1, safety: 1 }, ['Towel', 'Blue Floor Mat', 'Stretch Mats', 'Memory-Foam Mats', 'Cloud Mat'], { art: 'mat' }),
   I('stripebench', 'studioB', 24.4, 9.5, 'Red & White Striped Bench', 60, { capB: 1, smile: 1 }, ['Crate', 'Red & White Striped Bench', 'Bench + Shelf', 'Candy-Cane Bench', 'Bench That Plays Music'], { art: 'bench', color: '#d8323c' }),
-  I('marleyB', 'studioB', 20, 8.2, 'Studio B Floor', 140, { qB: 2, safety: 2 }, ['Sealed Concrete (ouch)', 'Speckled Marley + Grid Tape', 'Sprung Floor + Marley', 'Pro Marley', 'Cloud-Sprung Marley'], { art: 'floor', start: 1 }),
+  I('marleyB', 'studioB', 20, 8.2, 'Studio B Floor', 100, { qB: 2, safety: 2, smile: 0.5 }, ['Speckled Marley + Grid Tape', 'Sprung Floor + Marley', 'Black Show Floor', 'Fancy Show Floor (Gold Border)', 'Opera-House Stage Floor'], { art: 'floor', note: 'Starts as bare concrete (ouch). Every floor tier means happier feet and fewer rolled ankles.' }),
   I('speakerB', 'studioB', 16, 9.4, 'Studio B Speaker', 70, { qB: 1.5 }, ['Phone in a Cup', 'Black Speaker', 'Stereo', 'Surround Sound', 'Live Pianist Robot'], { art: 'speaker' }),
   // changing room
   I('cubbiesC', 'changing', 6.6, 0.7, 'Dressing Cubbies', 70, { capA: 1, capB: 1 }, ['Hooks', 'Cubbies', 'Big Cubbies', 'Name-Tag Cubbies', 'Cubbies with Tiny Doors'], { art: 'cubby' }),
@@ -102,19 +104,19 @@ D.TEACHERS = [
     st: { poise: 9, agility: 6, flex: 8, strength: 6, music: 7 }, spec: 'Classical & Pointe', specLv: [4, 8],
     fact: 'Started ballet at age 3 with her mom, competed at YAGP and danced featured roles with the Grand Rapids Ballet School Junior Company. Favorite title: Wesley\'s mommy.',
     quips: ['Lift from the top of your head!', 'Dance for the joy of it.', 'Passion with purpose!', 'Shoulders down, necks long.', 'Pretty feet, please!', 'Beautiful! Again, with your eyes up.', 'Breathe. Then plié.'] },
-  { id: 'noah', name: 'Mr Noah', full: 'Noah Trulock', title: 'Co-Director', img: 'img/t-noah.jpg', color: '#3d6fd8', hire: 0, stars: 0,
+  { id: 'noah', name: 'Mr Noah', full: 'Noah Trulock', title: 'Co-Director', img: 'img/t-noah.jpg', color: '#3d6fd8', hire: 250, stars: 0,
     st: { poise: 6, agility: 9, flex: 5, strength: 8, music: 8 }, spec: 'Turns, Leaps & Partnering', specLv: [4, 8],
     fact: 'Took his first ballet step at 14, spun flags in color guard from 15, toured seven summers with world-class drum corps and danced principal roles at Dance Kaleidoscope.',
     quips: ['We do a lot of leaping, and a lot of turning.', 'Defy gravity!', 'Spot! Spot! Spot!', 'Ceiling hang record: 10 seconds. Who wants it?', 'Ballet counts as a foreign language. Plié = bend!', 'I make cameos as myself.', 'Five triples in a row? Okay...'] },
-  { id: 'katie', name: 'Miss Katie', full: 'Katie Basher', title: "Preschool & Children's", img: 'img/t-katie.jpg', color: '#e2557f', hire: 350, stars: 1,
+  { id: 'katie', name: 'Miss Katie', full: 'Katie Basher', title: "Preschool & Children's", img: 'img/t-katie.jpg', color: '#e2557f', hire: 500, stars: 1,
     st: { poise: 6, agility: 7, flex: 5, strength: 5, music: 8 }, spec: 'Tap & Little Ones', specLv: [0, 3],
     fact: 'Ten seasons with West Michigan Youth Ballet (Nutcracker, Cinderella, Swan Lake, Sleeping Beauty) and nine years in color guard and winter guard.',
     quips: ['Shuffle, ball, change!', 'Toe, heel, toe!', 'Class is about making new discoveries!', 'Arms up like a flag toss!', 'Tap so loud the movie theater hears you!', 'Who brought their tap shoes AND their smile?'] },
-  { id: 'kennedy', name: 'Miss Kennedy', full: 'Kennedy Pfeiffle', title: "Preschool & Children's", img: 'img/t-kennedy.jpg', color: '#e08a2c', hire: 550, stars: 1,
+  { id: 'kennedy', name: 'Miss Kennedy', full: 'Kennedy Pfeiffle', title: "Preschool & Children's", img: 'img/t-kennedy.jpg', color: '#e08a2c', hire: 1000, stars: 1,
     st: { poise: 6, agility: 6, flex: 6, strength: 4, music: 7 }, spec: 'Preballet & Children', specLv: [0, 3],
     fact: 'Trained at Ada Dance Academy, danced four seasons with West Michigan Youth Ballet, spent a summer with Sarasota Cuban Ballet, choreographed "Pinkalicious" and is big sister to six.',
     quips: ['Freeze like a statue!', 'Tiptoe like a little mouse.', 'Big-sister energy activated!', 'Can your arms make a letter V?', 'Scarves up! Scarves down!', 'Magic feet, everybody!'] },
-  { id: 'harlee', name: 'Miss Harlee', full: 'Harlee Brennan', title: 'Jr/Teen & Children\'s', img: 'img/t-harlee.jpg', color: '#1f9e8c', hire: 900, stars: 2,
+  { id: 'harlee', name: 'Miss Harlee', full: 'Harlee Brennan', title: 'Jr/Teen & Children\'s', img: 'img/t-harlee.jpg', color: '#1f9e8c', hire: 2500, stars: 2,
     st: { poise: 7, agility: 6, flex: 8, strength: 8, music: 7 }, spec: 'Contemporary & Strength', specLv: [3, 8],
     fact: 'Hope College grad in Dance and Exercise Science, works at Grand Rapids Ballet, danced the Dew Drop Fairy, and once directed, choreographed AND costumed a full-length Cinderella.',
     quips: ['Engage those glutes. That is exercise science!', 'Dew Drop sparkle, everyone!', 'Breathe into the stretch.', 'Mark it, then dance it.', 'Plyometrics = jump higher!', 'Improv: love it or hate it?'] },
@@ -143,38 +145,38 @@ D.CARD_TITLES = {
   harlee: ['Contemporary Coach', 'Stretch Scientist', 'Dew Drop Fairy', 'Cinderella Costumer', 'Exercise-Science Sorceress'],
 };
 D.PACKS = [
-  { id: 'basic', name: 'Studio Pack', cards: 3, cash: 150, odds: 'Common to Epic', min: 0 },
-  { id: 'glitter', name: 'Glitter Pack', cards: 5, glitter: 3, odds: 'At least one Rare!', min: 2 },
+  { id: 'basic', name: 'Studio Pack', cards: 3, cash: 250, odds: 'Common to Epic', min: 0 },
+  { id: 'glitter', name: 'Glitter Pack', cards: 5, glitter: 5, odds: 'At least one Rare!', min: 2 },
 ];
 D.CARD_LV = [0, 1, 3, 6, 10, 15, 22, 30, 40, 52, 66]; // total copies for each card level
 D.TRAIN_NAMES = ['', 'Studio Regular', 'Workshop Grad', 'Summer Intensive', 'Master Class', 'Guest Artist', 'Principal', 'Legend', 'Living Legend', 'Ballet Wizard', 'Ballet Wizard+'];
 
 // ---- class schedule (modeled on verityballet.com/classes, Studio A/B assigned) ----
-// rate = monthly tuition from verityballet.com/pricing; a session collects rate/4
-const R = { 30: 52.5, 45: 72.5, 60: 82.5, 75: 95, 90: 115 };
+// rate = made-up, rounded game tuition per month (NOT Verity's real prices); a class session collects rate/5
+const R = { 30: 50, 45: 75, 60: 100, 75: 125, 90: 150 };
 const t = (h, m) => h * 60 + (m || 0);
-const C = (id, name, day, start, dur, room, lv, focus, o) => Object.assign({ id, name, day, start, dur, room, lv, focus, rate: R[dur] || 115 }, o || {});
+const C = (id, name, day, start, dur, room, lv, focus, o) => Object.assign({ id, name, day, start, dur, room, lv, focus, rate: R[dur] || 150 }, o || {});
 D.CLASSES = [
   C('hs_pre', 'Homeschool Preballet I/II', 0, t(14), 30, 'A', [0, 0], { music: 2, poise: 1 }),
   C('hs_tap', 'Homeschool Tap', 0, t(14, 30), 30, 'B', [0, 2], { music: 2, agility: 1 }),
-  C('hs_bal', 'Homeschool Ballet I/II', 0, t(15), 30, 'A', [1, 2], { poise: 2, flex: 1 }),
+  C('hs_bal', 'Homeschool Ballet I/II', 0, t(15), 30, 'A', [1, 2], { poise: 2, flex: 1 }, { starter: true }),
   C('tap12', 'Tap I/II', 0, t(16, 30), 30, 'B', [1, 2], { music: 2, agility: 1 }),
   C('bal2', 'Ballet II', 0, t(16, 45), 45, 'A', [2, 2], { poise: 2, flex: 1, strength: 1 }),
   C('bal1', 'Ballet I', 0, t(17), 30, 'B', [1, 1], { poise: 2, flex: 1 }),
   C('jazz', 'Jazz I/II/III', 0, t(17, 30), 30, 'A', [1, 3], { agility: 2, music: 1 }),
   C('pre_mon', 'Preballet I/II', 0, t(17, 30), 30, 'B', [0, 0], { music: 1, poise: 1, flex: 1 }),
   C('ptap', 'Preschool Tap', 0, t(18), 30, 'B', [0, 0], { music: 2, agility: 1 }),
-  C('adult_adv', 'Adult Ballet · Int/Adv', 0, t(18, 5), 45, 'A', [3, 8], { poise: 2, flex: 1 }, { adult: true, rate: 50 }),
-  C('adult_intro', 'Adult Ballet · Intro', 0, t(18, 35), 45, 'B', [0, 3], { poise: 2, flex: 1 }, { adult: true, rate: 50 }),
+  C('adult_adv', 'Adult Ballet · Int/Adv', 0, t(18, 5), 45, 'A', [3, 8], { poise: 2, flex: 1 }, { adult: true, rate: 75 }),
+  C('adult_intro', 'Adult Ballet · Intro', 0, t(18, 35), 45, 'B', [0, 3], { poise: 2, flex: 1 }, { adult: true, rate: 75 }),
   C('bal68', 'Ballet VI–VIII', 0, t(18, 55), 75, 'A', [6, 8], { poise: 2, strength: 1, flex: 1 }),
-  C('priv_mon', 'Private Lesson', 0, t(19, 25), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 160, priv: true }),
+  C('priv_mon', 'Private Lesson', 0, t(19, 25), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 250, priv: true }),
   C('var68', 'Ballet Variations VI–VIII', 0, t(20, 10), 30, 'A', [6, 8], { poise: 1, music: 2 }),
-  C('priv_tue', 'Private Lesson', 1, t(16), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 160, priv: true }),
+  C('priv_tue', 'Private Lesson', 1, t(16), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 250, priv: true }),
   C('vbe_tech', 'VBE Ensemble Technique', 1, t(16, 15), 75, 'A', [1, 8], { poise: 2, strength: 1 }, { ens: true }),
   C('ss', 'Stretch & Strengthen', 1, t(17), 30, 'B', [1, 8], { flex: 2, strength: 2 }),
   C('vbe_reh', 'VBE Ensemble Rehearsal', 1, t(17, 40), 90, 'A', [0, 8], { music: 2, poise: 1 }, { ens: true, reh: true }),
   C('reh_b', 'Show Rehearsal · Studio B', 1, t(18), 90, 'B', [0, 8], { music: 1, agility: 1 }, { ens: true, reh: true }),
-  C('priv_wed', 'Private Lesson', 2, t(16), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 160, priv: true }),
+  C('priv_wed', 'Private Lesson', 2, t(16), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 250, priv: true }),
   C('pp_wed', 'Pointe Prep', 2, t(16, 30), 30, 'B', [4, 8], { strength: 2, poise: 1 }),
   C('jump', 'Jumpstart Tricks', 2, t(16, 45), 30, 'A', [1, 3], { agility: 2, strength: 1 }),
   C('pre_wed', 'Preballet I/II', 2, t(17, 15), 30, 'B', [0, 0], { music: 1, poise: 1, flex: 1 }),
@@ -184,7 +186,7 @@ D.CLASSES = [
   C('tatap', 'Teen/Adult Tap', 2, t(18, 20), 30, 'B', [4, 8], { music: 2, agility: 1 }, { adult: true }),
   C('tl', 'Turns & Leaps', 2, t(18, 40), 45, 'A', [4, 8], { agility: 3, strength: 1 }),
   C('partner', 'Ballet VI–VIII & Partnering', 2, t(19, 30), 75, 'A', [6, 8], { poise: 2, strength: 2 }),
-  C('priv_thu', 'Private Lesson', 3, t(15, 30), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 160, priv: true }),
+  C('priv_thu', 'Private Lesson', 3, t(15, 30), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 250, priv: true }),
   C('mt', 'Musical Theater', 3, t(16, 30), 30, 'A', [1, 8], { music: 2, poise: 1 }),
   C('tap34', 'Tap III/IV', 3, t(16, 30), 30, 'B', [3, 4], { music: 2, agility: 1 }),
   C('bal3', 'Ballet III', 3, t(17, 5), 45, 'A', [3, 3], { poise: 2, flex: 1, strength: 1 }),
@@ -194,10 +196,10 @@ D.CLASSES = [
   C('tap12b', 'Tap I/II', 3, t(18, 30), 30, 'A', [1, 2], { music: 2, agility: 1 }),
   C('pointe', 'Pointe', 3, t(18, 30), 45, 'B', [5, 8], { strength: 2, poise: 2 }),
   C('contemp', 'Contemporary 4A–VIII', 3, t(19, 10), 60, 'A', [4, 8], { flex: 2, music: 1, agility: 1 }),
-  C('priv_thu2', 'Private Lesson', 3, t(19, 30), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 160, priv: true }),
-  C('priv_fri', 'Private Lesson', 4, t(16), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 160, priv: true }),
+  C('priv_thu2', 'Private Lesson', 3, t(19, 30), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 250, priv: true }),
+  C('priv_fri', 'Private Lesson', 4, t(16), 30, 'B', [1, 8], { poise: 1, agility: 1, flex: 1, strength: 1, music: 1 }, { cap: 1, rate: 250, priv: true }),
   C('bal68f', 'Ballet VI–VIII', 4, t(17), 90, 'A', [6, 8], { poise: 2, strength: 1, flex: 1 }),
-  C('littles', 'Littles Dance Discovery', 5, t(9, 30), 45, 'A', [0, 0], { music: 2, poise: 1 }, { rate: 45 }),
+  C('littles', 'Littles Dance Discovery', 5, t(9, 30), 45, 'A', [0, 0], { music: 2, poise: 1 }, { rate: 50 }),
   // branch-out classes you can add (Classes ▸ Add a class)
   C('scarves', 'Scarves Class', 5, t(10, 30), 30, 'B', [0, 1], { music: 2, flex: 1 }, { extra: 120, stars: 0, blurb: 'Floaty scarves, big smiles. Littles adore it.' }),
   C('letters', 'Body Letters', 5, t(10, 30), 30, 'A', [0, 2], { flex: 2, poise: 1 }, { extra: 150, stars: 0, blurb: 'Make a V! Now a T! Now spell VERITY!' }),
@@ -210,6 +212,18 @@ D.CLASSES = [
   C('improv', 'Improv: Love It or Hate It', 2, t(15, 30), 30, 'A', [3, 8], { music: 2, flex: 1 }, { extra: 220, stars: 1, blurb: 'Everyone has strong feelings about improv.' }),
   C('ribbonsew', 'Pointe-Ribbon Sewing Circle', 3, t(15, 30), 30, 'A', [4, 8], { poise: 1 }, { extra: 200, stars: 1, sew: true, blurb: 'Needles, ribbons, elastics. Adds costume readiness.' }),
 ];
+// round game prices only (1 · 2.5 · 5 steps) so nothing looks like the studio's real budget
+D.NICE = []; for (let e = 1; e <= 7; e++) [1, 2.5, 5].forEach(m => D.NICE.push(m * Math.pow(10, e)));
+D.nice = n => { if (n <= 0) return 0; let best = D.NICE[0]; for (const v of D.NICE) if (Math.abs(Math.log(v / n)) < Math.abs(Math.log(best / n))) best = v; return best; };
+// onboarding: you start with ONE class (Homeschool Ballet I/II with Miss Hannah); every other class is added over time
+D.CLASSES.forEach(c => {
+  if (c.starter) { c.add = 0; c.stars = 0; return; }
+  if (c.extra) { c.add = D.nice(c.extra); c.stars = c.stars || 0; return; }
+  const lo = c.adult ? 2 : c.lv[0];
+  const [add, st] = c.priv ? [250, 1] : lo <= 1 ? (c.room === 'A' ? [100, 0] : [250, 1]) : lo <= 3 ? [250, 1] : lo <= 5 ? [500, 2] : [1000, 3];
+  c.add = add; c.stars = st;
+});
+D.STARTER = D.CLASSES.find(c => c.starter).id;
 D.CLASS = {}; D.CLASSES.forEach(c => D.CLASS[c.id] = c);
 D.DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 D.DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -219,15 +233,19 @@ D.CLOSE = [t(20, 50), t(20, 15), t(20, 50), t(20, 20), t(20, 50), t(12, 15)];
 // ---- seasons & shows (in-studio performances; real Verity productions) ----
 D.SEASONS = [
   { id: 'nut', name: 'Nutcracker Season', show: 'The Nutcracker · Studio Preview', icon: '🐭', decor: 'nut',
+    tiers: [{ n: 'Clara & the Nutcracker', add: ['Clara', 'The Nutcracker'] }, { n: 'The Party Scene', add: ['Party Kids', "Drosselmeyer's Toys"] }, { n: 'The Battle', add: ['Evil Mice', 'Soldiers', 'The Mouse King (bigger!)'] }, { n: 'The Snowstorm', add: ['Snowstorm', 'Snow Queen & King'] }, { n: 'The Full Nutcracker', add: ['Flowers', 'Dew Drop', 'The Sugar Plum Fairy'] }],
     roles: ['Party Kids', 'Evil Mice', 'Soldiers', 'The Mouse King (bigger!)', 'Snowstorm', 'Flowers', 'Dew Drop'],
     blurb: 'NYCB-inspired staging by Miss Hannah & Mr Noah: a rebuilt battle with evil mice, a bigger Mouse King, and the Snowstorm. Guest Sugar Plum: Jessica Bradt.' },
   { id: 'snow', name: 'Snow White Season', show: 'Snow White · Studio Preview', icon: '🍎', decor: 'snow',
+    tiers: [{ n: 'Snow White & the Mirror', add: ['Snow White', 'Mirror Spirits'] }, { n: 'The Queen', add: ['The Queen'] }, { n: 'Into the Forest', add: ['Forest Animals'] }, { n: 'The Seven Dwarfs', add: ['Seven Dwarfs'] }, { n: 'The Full Snow White', add: ['The Prince'] }],
     roles: ['Forest Animals', 'Seven Dwarfs', 'Mirror Spirits', 'The Queen', 'Snow White', 'The Prince'],
     blurb: 'Auditions are Saturday, January 9. First we played the wrong music (they were sure it was Up). Then: Snow White!' },
   { id: 'mermaid', name: 'Little Mermaid Season', show: 'The Little Mermaid · Library Sneak Peek', icon: '🧜', decor: 'sea',
+    tiers: [{ n: 'Under the Sea', add: ['The Little Mermaid', 'Fish'] }, { n: 'Sea Foam', add: ['Sea Foam'] }, { n: 'The Sea Witch', add: ['Sea Witch'] }, { n: 'The Seagulls', add: ['Seagulls'] }, { n: 'The Full Little Mermaid', add: ['The Prince'] }],
     roles: ['Fish', 'Sea Foam', 'Seagulls', 'Sea Witch', 'The Little Mermaid', 'The Prince'],
     blurb: 'A sneak peek at the Englehardt Library, then the full ballet. Dancing with a fish 🐠.' },
   { id: 'summer', name: 'Riverwalk Summer', show: 'Riverwalk Festival · Showboat Stage', icon: '☀️', decor: 'sun',
+    tiers: [{ n: 'Campfire Sing-Along', add: ['Summer Campers', 'Sunflowers'] }, { n: 'Jazz Hands', add: ['Jazz Hands'] }, { n: 'Turns & Leaps', add: ['Turns & Leaps Squad'] }, { n: 'The Full Riverwalk Show', add: ['Lyrical Duet'] }],
     roles: ['Summer Campers', 'Sunflowers', 'Jazz Hands', 'Turns & Leaps Squad', 'Lyrical Duet'],
     blurb: 'Summer camp, then the Showboat Stage in downtown Lowell.' },
 ];
@@ -249,13 +267,13 @@ D.PARENT_QUIPS = ['Love watching through the window!', 'Do you sell the purple h
 
 // ---- events (rare). kind: break = something needs fixing; fun = flavor ----
 D.EVENTS = [
-  { id: 'coffee', kind: 'break', need: 'coffee', title: 'The coffee machine broke!', text: 'The coffee station by the changing room is making a noise like the Mouse King. Teachers recover slower.', fix: 40, fixText: 'Call the coffee whisperer', icon: '☕' },
-  { id: 'toilet', kind: 'break', need: 'toilet1', title: 'Toilet trouble!', text: 'Someone flushed a whole bobby-pin collection. Smiles are dropping.', fix: 35, fixText: 'Plunge heroically', icon: '🚽' },
+  { id: 'coffee', kind: 'break', need: 'coffee', title: 'The coffee machine broke!', text: 'The coffee station by the changing room is making a noise like the Mouse King. Teachers recover slower.', fix: 50, fixText: 'Call the coffee whisperer', icon: '☕' },
+  { id: 'toilet', kind: 'break', need: 'toilet1', title: 'Toilet trouble!', text: 'Someone flushed a whole bobby-pin collection. Smiles are dropping.', fix: 25, fixText: 'Plunge heroically', icon: '🚽' },
   { id: 'chair', kind: 'break', need: 'white_chairs', title: 'A lobby chair gave up', text: 'A parent is now sitting on the stump table. Comfort is down.', fix: 25, fixText: 'Glue it (it\'s fine)', icon: '🪑' },
-  { id: 'sign', kind: 'break', need: 'sign', title: 'THE SIGN FELL OFF!', text: 'The glitter sign fell off the building. (Yes, this really happened once.) No new families can find you until it\'s back up.', fix: 150, fixText: 'Rehang the sign', icon: '🪧' },
+  { id: 'sign', kind: 'break', need: 'sign', title: 'THE SIGN FELL OFF!', text: 'The glitter sign fell off the building. (Yes, this really happened once.) No new families can find you until it\'s back up.', fix: 100, fixText: 'Rehang the sign', icon: '🪧' },
   { id: 'kiosk', kind: 'break', need: 'kiosk1', title: 'Kiosk glitch!', text: '', fix: 0, fixText: 'Turn it off and on again', icon: '🤖', glitch: true },
-  { id: 'speaker', kind: 'break', need: 'speakerA', title: 'Studio A speaker died', text: 'It went silent mid-plié. Everyone is humming. Studio A classes are less fun.', fix: 45, fixText: 'Swap the batteries', icon: '🔇' },
-  { id: 'breaker', kind: 'break', need: 'panel', title: 'A breaker tripped!', text: 'Studio B lights are out. Class in the dark is spooky, not fun.', fix: 30, fixText: 'Flip the breaker', icon: '⚡' },
+  { id: 'speaker', kind: 'break', need: 'speakerA', title: 'Studio A speaker died', text: 'It went silent mid-plié. Everyone is humming. Studio A classes are less fun.', fix: 50, fixText: 'Swap the batteries', icon: '🔇' },
+  { id: 'breaker', kind: 'break', need: 'panel', title: 'A breaker tripped!', text: 'Studio B lights are out. Class in the dark is spooky, not fun.', fix: 25, fixText: 'Flip the breaker', icon: '⚡' },
   { id: 'thermo', kind: 'break', need: 'hvac', title: 'Thermostat chaos', text: 'The mech room thermostat set itself to "Sahara." Everyone is melting.', fix: 50, fixText: 'Reset to 70°', icon: '🥵' },
   { id: 'injury', kind: 'student', title: 'Ouch! A rolled ankle', text: 'rolled an ankle and will sit out with an ice pack for 2 days.', icon: '🧊' },
   { id: 'absent', kind: 'student', title: 'Sniffle season', text: 'dancers are home with the sniffles today.', icon: '🤧' },
@@ -296,20 +314,28 @@ D.SURPRISES = [
 ];
 
 // ---- goals (guided first session) ----
-D.GOALS = [
-  { id: 'kiosk', t: 'Build a Check-in Kiosk in the lobby', r: 60 },
-  { id: 'barre', t: 'Build a Wall Barre in Studio A', r: 60 },
+D.GOALS = [ // the onboarding path: one class + Miss Hannah, then grow
+  { id: 'kiosk', t: 'Build a Check-in Kiosk in the lobby', r: 50 },
   { id: 'enroll3', t: 'Register 3 new dancers', r: 100 },
-  { id: 'teach', t: 'Watch a class finish with a teacher', r: 80 },
-  { id: 'smiles200', t: 'Collect 200 smiles', r: 120 },
-  { id: 'couch', t: 'Get the teachers a Lounge Couch', r: 100 },
-  { id: 'hire', t: 'Hire another Verity teacher', r: 150 },
-  { id: 'glitter', t: 'Upgrade the sign to Purple Glitter', r: 150 },
-  { id: 'maze', t: 'Explore the Costume Storage maze', r: 120 },
-  { id: 'promote', t: 'Promote a dancer to a new level', r: 150 },
-  { id: 'addclass', t: 'Add a new class (try Scarves!)', r: 150 },
-  { id: 'show', t: 'Perform the season show', r: 300 },
-  { id: 'students15', t: 'Grow to 15 dancers', r: 300 },
+  { id: 'teach', t: 'Watch Miss Hannah teach her first class', r: 100 },
+  { id: 'barre', t: 'Build a Wall Barre in Studio A', r: 50 },
+  { id: 'floorA', t: 'Lay Basic Marley over the concrete in Studio A', r: 100 },
+  { id: 'addclass', t: 'Add a second class (🗓️ Classes ▸ Add a class)', r: 100 },
+  { id: 'hire', t: 'Hire Mr Noah (👩‍🏫 Teachers)', r: 250 },
+  { id: 'smiles150', t: 'Collect 150 smiles to reach studio ★2', r: 100 },
+  { id: 'couch', t: 'Open the Teacher Lounge and add a couch', r: 250 },
+  { id: 'floorLobby', t: 'Put a real floor in the Entry & Waiting Hall', r: 100 },
+  { id: 'pack', t: 'Open your first Teacher Card pack (🃏)', r: 100 },
+  { id: 'classes5', t: 'Grow the schedule to 5 classes', r: 250 },
+  { id: 'show', t: 'Perform the first little show', r: 250 },
+  { id: 'studioB', t: 'Unlock Studio B', r: 250 },
+  { id: 'hire3', t: 'Grow the faculty to 3 teachers', r: 250 },
+  { id: 'master', t: 'Master a show (★★) to add new scenes', r: 500 },
+  { id: 'glitter', t: 'Upgrade the sign to Purple Glitter', r: 250 },
+  { id: 'promote', t: 'Promote a dancer to a new level', r: 250 },
+  { id: 'maze', t: 'Explore the Costume Storage maze', r: 250 },
+  { id: 'classes10', t: 'Grow the schedule to 10 classes', r: 500 },
+  { id: 'students15', t: 'Grow to 15 dancers', r: 500 },
   { id: 'smiles2000', t: 'Collect 2,000 smiles', r: 500 },
 ];
 D.ACH = [
@@ -334,7 +360,7 @@ D.ACH = [
   { id: 'smiles10k', t: 'Ten Thousand Smiles', d: 'Collect 10,000 smiles.', i: '😊' },
   { id: 'rich', t: 'Tuition Tycoon', d: 'Hold $10,000 at once.', i: '💰' },
 ];
-D.STAR_SMILES = [0, 150, 800, 3000, 10000, 30000];
+D.STAR_SMILES = [0, 150, 1000, 4000, 12000, 40000];
 
 window.VD = D;
 })();

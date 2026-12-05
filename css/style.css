@@ -128,13 +128,51 @@ button { font-family: inherit; color: inherit; cursor: pointer; border: 0; }
 .ba small { display: block; font-size: 11px; } .ba .b4 { filter: grayscale(.8); } .ba .arr { font-size: 22px; color: #c04fd0; }
 .big { background: linear-gradient(#5fd98a, #2fbf63); color: #fff; font-size: 24px; font-weight: 800; border-radius: 18px; padding: 8px 56px; box-shadow: 0 5px 0 #1d8a45; }
 .fine { font-size: 11.5px; color: #7a5d96; margin: 8px 0 0; }
-#portrait { display: none; position: absolute; inset: 0; z-index: 100; background: #3a1466; color: #fff; align-items: center; justify-content: center; text-align: center; font-size: 60px; }
-#portrait p { font-size: 20px; margin: 8px 24px; }
-@media (orientation: portrait) and (max-width: 900px) { #portrait { display: flex; } }
 @media (max-height: 500px) {
   .sq { width: 64px; height: 50px; font-size: 11px; } .sq span { font-size: 20px; }
   .round { width: 40px; height: 40px; font-size: 20px; } #right { gap: 5px; top: calc(42px + var(--sat)); }
   .pill { font-size: 12.5px; padding: 1px 8px 1px 5px; } .clock b { font-size: 12px; } .clock small { font-size: 10px; }
   #clip { width: 170px; min-height: 46px; font-size: 11px; } #pop { width: 220px; } #left { top: calc(74px + var(--sat)); width: 210px; }
   .speed button { padding: 3px 6px; } #dancerPill, .pill.rate { display: none; }
+  #clip small.nx { display: none; } #zoom { bottom: calc(70px + var(--sab)); } #zoom button { width: 40px; height: 40px; }
 }
+/* zoom buttons (44pt) */
+#zoom { position: absolute; left: calc(8px + var(--sal)); bottom: calc(90px + var(--sab)); display: flex; flex-direction: column; gap: 6px; }
+#zoom button { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.94); color: var(--pur); font-size: 22px; font-weight: 900; box-shadow: 0 3px 0 rgba(91,58,122,.3); line-height: 1; }
+#clip small.nx { display: block; font-size: 11px; color: #7a5d96; margin-top: 1px; }
+#clip > div { min-width: 0; }
+/* portrait first (iPad + iPhone held upright): HUD stacks, the studio runs top to bottom */
+@media (orientation: portrait) {
+  #top { flex-wrap: wrap; row-gap: 5px; }
+  .clock { margin-left: auto; }
+  #right { top: calc(92px + var(--sat)); }
+  #left { top: calc(92px + var(--sat)); width: min(250px, 58vw); }
+  #banner { top: auto; bottom: calc(84px + var(--sab)); white-space: normal; text-align: center; max-width: 92vw; font-size: 13px; }
+  #banner.hot { font-size: 15px; }
+  #clip { bottom: calc(146px + var(--sab)); width: min(260px, 62vw); }
+  #zoom { bottom: calc(146px + var(--sab)); }
+  #toasts { top: calc(96px + var(--sat)); width: 90vw; }
+  #sheet { width: 96vw; height: 84vh; }
+  .mmsg { max-width: 88vw; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .pill { font-size: 13px; padding: 1px 8px 1px 5px; } .pill.rate { display: none; }
+  .clock b { font-size: 12px; } .clock small { font-size: 10px; }
+  .speed button { padding: 4px 7px; }
+  #top { top: calc(4px + var(--sat)); }
+  #right { gap: 6px; top: calc(80px + var(--sat)); } .round { width: 44px; height: 44px; font-size: 21px; }
+  #left { top: calc(118px + var(--sat)); width: min(230px, 62vw); }
+  .sq { width: 76px; height: 58px; font-size: 12px; } .sq span { font-size: 22px; }
+  #bottom { gap: 8px; }
+  #clip { bottom: calc(76px + var(--sab)); font-size: 11.5px; min-height: 48px; }
+  #zoom { bottom: calc(76px + var(--sab)); }
+  #banner { top: calc(80px + var(--sat)); bottom: auto; left: calc(8px + var(--sal)); transform: none; max-width: calc(100vw - 76px); font-size: 11.5px; padding: 3px 10px; text-align: left; }
+  #banner.hot { animation: none; font-size: 13px; padding: 5px 12px; }
+  .grid2 { grid-template-columns: 1fr; }
+  .cgrid { grid-template-columns: 64px repeat(5, 1fr); gap: 4px; } .card { min-height: 104px; font-size: 9px; padding: 3px; } .card img { width: 36px; height: 36px; } .tname { font-size: 11px; }
+  .tcardx img.tph { flex-basis: 64px; width: 64px; height: 64px; }
+  .pack { min-width: 150px; }
+  #pop { width: min(250px, 80vw); }
+  .tcard { padding: 14px 16px; } .tcard h1 { font-size: 28px; }
+}
+@media (max-height: 500px) { #clip small.nx { display: none; } #zoom { bottom: calc(70px + var(--sab)); gap: 4px; } #zoom button { width: 40px; height: 40px; font-size: 19px; } }

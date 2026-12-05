@@ -1,7 +1,7 @@
 /* Verity Ballet Studio Tycoon — simulation */
 (function () {
 const D = window.VD;
-const SAVE_KEY = 'verity.tycoon.v1';
+const SAVE_KEY = 'verity.tycoon.v2'; // v2: portrait build, one-class start, rounded prices
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -28,17 +28,18 @@ function newStudent(lv, adult) {
 }
 function fresh() {
   const s = {
-    v: 1, cash: 450, smiles: 0, glitter: 3, week: 1, dow: 0, time: D.OPEN[0], dayN: 1, season: 0,
+    v: 2, cash: 250, smiles: 0, glitter: 0, week: 1, dow: 0, time: D.OPEN[0], dayN: 1, season: 0,
     build: {}, unlocked: {}, teachers: {}, classes: {}, students: [], applicants: [], events: [], absent: [],
     goal: 0, ach: {}, cnt: { classes: 0, shows: 0, surprises: 0, enrolled: 0, promos: 0, packs: 0, mazes: 0, tours: 0 },
-    reh: 0, cost: 10, tours: {}, cards: {}, today: [], showReady: false, showWait: 0,
+    reh: 0, cost: 10, tours: {}, cards: {}, showTier: {}, showTries: 0, today: [], showReady: false, showWait: 0,
     settings: { mute: false, speed: 1, music: true }, lastSave: Date.now(), rate10: 0, appT: 30, started: false,
   };
   D.ITEMS.forEach(it => s.build[it.id] = it.start || 0);
   Object.keys(D.ROOMS).forEach(r => s.unlocked[r] = !D.LOCKS[r]);
-  D.TEACHERS.forEach(t => { s.teachers[t.id] = { hired: t.hire === 0, energy: 100 }; s.cards[t.id] = t.hire === 0 ? { classic: 1 } : {}; });
-  D.CLASSES.forEach(c => s.classes[c.id] = { teacher: null, on: !c.extra });
-  [[0], [1], [1], [2]].forEach(([lv]) => { const st = newStudent(lv); s.students.push(st); });
+  // onboarding: ONE teacher (Miss Hannah) and ONE class; everything else unlocks as the studio grows
+  D.TEACHERS.forEach(t => { s.teachers[t.id] = { hired: t.id === 'hannah', energy: 100 }; s.cards[t.id] = t.id === 'hannah' ? { classic: 1 } : {}; });
+  D.CLASSES.forEach(c => s.classes[c.id] = { teacher: null, on: !!c.starter });
+  [[1], [1], [2], [1]].forEach(([lv]) => { const st = newStudent(lv); s.students.push(st); });
   return s;
 }
 G.newGame = function () { S = G.S = fresh(); G.chars = []; G.fx = []; S.students.forEach(st => place(st)); G.autoAssign(true); startDay(); save(); };
@@ -61,7 +62,7 @@ G.eff = function () {
   return e;
 };
 G.stars = function () { let n = 0; D.STAR_SMILES.forEach((v, i) => { if (S.smiles >= v) n = i; }); return n; };
-G.level = function () { const s = S.smiles; if (s < 30000) { let n = 1; D.STAR_SMILES.forEach((v, i) => { if (s >= v) n = i + 1; }); return n; } return 6 + Math.floor((s - 30000) / 25000); };
+G.level = function () { const s = S.smiles; if (s < 40000) { let n = 1; D.STAR_SMILES.forEach((v, i) => { if (s >= v) n = i + 1; }); return n; } return 6 + Math.floor((s - 40000) / 25000); };
 G.cardCopies = tid => Object.values(S.cards[tid] || {}).reduce((a, b) => a + b, 0);
 G.cardLv = function (tid) { const c = G.cardCopies(tid); let L = 0; D.CARD_LV.forEach((v, i) => { if (i > 0 && c >= v) L = i; }); return Math.max(1, L); };
 G.bestRarity = function (tid) { let r = 0; D.VARIANTS.forEach(v => { if ((S.cards[tid] || {})[v.id]) r = Math.max(r, v.r); }); return r; };
@@ -75,6 +76,7 @@ G.cap = function (c) {
   return Math.round((c.room === 'A' ? 8 : 6) + (c.room === 'A' ? e.capA : e.capB) * 0.7 + tb);
 };
 G.roomOf = c => c.room === 'A' ? 'studioA' : 'studioB';
+G.perClass = c => c.priv ? 50 : c.rate / 5; // round game numbers: $10 / 15 / 20 / 25 / 30 a class
 G.quality = function (c, tid) {
   tid = tid || S.classes[c.id].teacher; if (!tid) return 0;
   const e = G.eff(); let fs = 0, m = 0;
@@ -163,7 +165,7 @@ G.addSmiles = addSmiles;
 // ---------- building ----------
 G.costOf = function (id) {
   const it = D.ITEM[id]; const t = S.build[id] || 0; if (t >= 5) return null;
-  const cash = Math.round(it.base * Math.pow(2.35, t) / 5) * 5;
+  let cash = 0, prev = 0; for (let k = 0; k <= t; k++) { let v = D.nice(it.base * Math.pow(2.35, k)); if (v <= prev) v = D.NICE[D.NICE.indexOf(prev) + 1]; prev = v; cash = v; } // round 1·2.5·5 steps
   const glitter = it.lounge && t >= 3 ? (t === 3 ? 2 : 5) : 0;
   return { cash, glitter };
 };
@@ -185,10 +187,10 @@ G.unlock = function (room) {
   if (room === 'studioB') { G.autoAssign(true); S.students.forEach(place); }
   save(); return true;
 };
+G.canAddClass = function (cid) { const c = D.CLASS[cid]; return !S.classes[cid].on && S.unlocked[G.roomOf(c)] && S.cash >= c.add && G.stars() >= (c.stars || 0); };
 G.addClass = function (cid) {
-  const c = D.CLASS[cid]; if (!c.extra || S.classes[cid].on) return false;
-  if (S.cash < c.extra || G.stars() < (c.stars || 0)) return false;
-  spend(c.extra); S.classes[cid].on = true;
+  const c = D.CLASS[cid]; if (!G.canAddClass(cid)) return false;
+  spend(c.add); S.classes[cid].on = true;
   const best = D.TEACHERS.filter(t => G.teacherFree(t.id, c)).sort((a, b) => G.quality(c, b.id) - G.quality(c, a.id))[0];
   if (best) S.classes[cid].teacher = best.id;
   S.students.forEach(st => { if (st.classes.length < 2) place(st); });
@@ -328,7 +330,7 @@ function processQueues(gm) {
       f.q = null; f.state = 'go';
       const st = S.students.find(s => s.id === f.ref); const c = D.CLASS[f.session]; const se = S.today.find(s => s.id === f.session);
       if (st && c && se) {
-        const pay = (c.priv ? 40 : c.rate / 4) * (1 + 0.04 * G.eff().tuition);
+        const pay = Math.round(G.perClass(c) * (1 + 0.04 * G.eff().tuition));
         gain(pay, k.x, k.y - 0.2);
         const m = G.eff().merch; if (m > 0) gain(m * 0.6);
         se.ci[st.id] = true; if (S.time > c.start) se.late[st.id] = true;
@@ -382,16 +384,16 @@ function finishSession(se) {
     let fsum = 0; for (const k in c.focus) fsum += c.focus[k];
     D.STATS.forEach(k => {
       const w = (c.focus[k] || 0) / fsum; const base = 0.25 / D.STATS.length; // every class trains a little of everything
-      const g = (w * 9 + base * 9) * q * (G.tStat(tid, k) / 8) * (1 - st.st[k] / 115) * (c.priv ? 2.2 : 1) * (1 + 0.015 * e.strength * (k === 'strength'));
+      const g = (w * 9 + base * 9) * 0.35 * q * (G.tStat(tid, k) / 8) * (1 - st.st[k] / 115) * (c.priv ? 2.2 : 1) * (1 + 0.015 * e.strength * (k === 'strength'));
       st.st[k] = clamp(st.st[k] + g, 0, 100);
     });
     checkPromote(st);
     // injury (rare): safer floors make it rarer
-    if (Math.random() < 0.004 / (1 + 0.15 * e.safety) && !G.debug.noEvents) { st.inj = S.dayN + 2; toast(`🧊 ${st.name} rolled an ankle in ${c.name}. Ice and rest for 2 days.`, 'warn'); }
+    if (Math.random() < 0.004 * (G.tier(c.room === 'A' ? 'marleyA' : 'marleyB') ? 1 : 2) / (1 + 0.15 * e.safety) && !G.debug.noEvents) { st.inj = S.dayN + 2; toast(`🧊 ${st.name} rolled an ankle in ${c.name}. Ice and rest for 2 days.`, 'warn'); }
   });
   if (c.reh) S.reh = clamp(S.reh + (present.length ? 10 + 14 * q : 0), 0, 100);
   else if (c.ens) S.reh = clamp(S.reh + 5 * q, 0, 100);
-  else S.reh = clamp(S.reh + 0.8, 0, 100);
+  else S.reh = clamp(S.reh + (present.length ? 2.5 : 0), 0, 100);
   if (c.sew) S.cost = clamp(S.cost + 8, 0, 100);
   addSmiles(total, ctr[0], ctr[1] - 0.5);
   if (present.length) S.cnt.classes++;
@@ -466,29 +468,45 @@ G.showCast = function () {
   if (cast.length < 6) cast = cast.concat(S.students.filter(s => !s.ens && !s.adult && !(s.inj > 0)).slice(0, 6 - cast.length + 4));
   return cast;
 };
+// shows start tiny (Clara & the Nutcracker) and grow a scene at a time when you master them (★★)
+G.showDef = function (si) {
+  si = si == null ? S.season : si; const se = D.SEASONS[si]; const n = se.tiers.length;
+  const i = Math.min(n - 1, (S.showTier || {})[se.id] || 0);
+  const roles = []; se.tiers.slice(0, i + 1).forEach(t => roles.push(...t.add));
+  return { i, n, name: se.tiers[i].n, roles, next: se.tiers[i + 1] || null, thr: 45 + 7 * i, final: i === n - 1 };
+};
+G.showStars = (score, thr) => score >= thr + 18 ? 3 : score >= thr ? 2 : score >= thr - 22 ? 1 : 0;
 G.showScore = function () {
-  const cast = G.showCast(); const e = G.eff();
+  const cast = G.showCast(); const e = G.eff(); const def = G.showDef();
   const avgLv = cast.length ? cast.reduce((a, s) => a + s.lv, 0) / cast.length : 0;
-  const tal = Math.min(100, avgLv * 13 + cast.length * 4);
+  const need = Math.max(3, def.roles.length * 2);
+  const tal = Math.min(100, avgLv * 14 + Math.min(1, cast.length / need) * 40);
   const sc = 0.4 * S.reh + 0.3 * S.cost + 0.2 * tal + Math.min(10, e.show * 0.8);
-  return { score: Math.round(sc), cast, tal: Math.round(tal) };
+  return { score: Math.round(sc), cast, tal: Math.round(tal), def, need };
 };
 G.performShow = function () {
   const se = D.SEASONS[S.season]; const r = G.showScore(); const e = G.eff();
-  const stars = r.score >= 80 ? 3 : r.score >= 60 ? 2 : r.score >= 35 ? 1 : 0;
+  const def = r.def; const stars = G.showStars(r.score, def.thr);
   const audience = Math.round(18 + e.comfort * 2.5 + e.curb * 1.5 + r.cast.length * 2);
-  const tickets = Math.round(audience * 12 * (0.6 + r.score / 120));
+  const tickets = Math.round(audience * 10 * (0.6 + r.score / 120) * (1 + 0.3 * def.i) / 10) * 10;
   const sm = Math.round(r.cast.length * 15 * (stars + 1) + audience * 3);
   const gl = 1 + stars * 2;
   gain(tickets); addSmiles(sm); S.glitter += gl; S.cnt.shows++;
   r.cast.forEach(s => s.smile = clamp(s.smile + 10 * (stars + 1), 0, 100));
-  const res = { season: se, stars, audience, tickets, smiles: sm, glitter: gl, score: r.score, cast: r.cast.length };
+  const mastered = stars >= 2;
+  const res = { season: se, stars, audience, tickets, smiles: sm, glitter: gl, score: r.score, cast: r.cast.length, tierName: def.name, tier: def.i, tiers: def.n, mastered, next: mastered ? def.next : null, final: def.final };
+  S.showTier = S.showTier || {};
+  if (mastered) { S.cnt.mastered = (S.cnt.mastered || 0) + 1; if (!def.final) S.showTier[se.id] = def.i + 1; }
   unlockAch('show1'); if (stars >= 3) unlockAch('show3'); if (se.id === 'nut') unlockAch('mk');
   goalCheck('show');
-  S.reh = 0; S.cost = Math.round(S.cost * 0.35); S.tours = {};
-  S.season = (S.season + 1) % D.SEASONS.length; S.week++;
+  S.tours = {}; S.week++;
+  // the same show keeps growing until its full version is mastered, then the next season's show begins (tiny again)
+  if (mastered && def.final) { S.season = (S.season + 1) % D.SEASONS.length; S.reh = 0; S.cost = Math.round(S.cost * 0.35); S.showTries = 0; res.newSeason = true; }
+  else { S.reh = Math.round(S.reh * (mastered ? 0.3 : 0.6)); S.cost = Math.round(S.cost * (mastered ? 0.5 : 0.8)); S.showTries = mastered ? 0 : (S.showTries || 0) + 1; }
   S.showReady = false; S.dow = 0; S.dayN++; startDay();
-  toast(`${D.SEASONS[S.season].icon} A new season begins: ${D.SEASONS[S.season].name}!`, 'good');
+  if (res.newSeason) toast(`${D.SEASONS[S.season].icon} A new season begins: ${D.SEASONS[S.season].name}! It starts small: ${G.showDef().name}.`, 'good');
+  else if (mastered) toast(`🎭 Mastered! Next week ${se.show.split(' · ')[0]} grows: ${def.next.n} joins the show.`, 'good');
+  else toast(`🎭 Keep rehearsing! Score ★★ (${def.thr}+) to add the next scene.`, 'good');
   save(); return res;
 };
 G.tour = function (id) {
@@ -505,8 +523,9 @@ G.tour = function (id) {
 G.sew = function () { if (S.cost >= 100) return false; S.cost = clamp(S.cost + 0.6 + G.tier('ribbon') * 0.25, 0, 100); return true; };
 
 // ---------- cards ----------
-G.packCost = function (p) { const P = D.PACKS.find(x => x.id === p); if (P.cash) return { cash: Math.min(2500, Math.round(P.cash * (1 + 0.2 * S.cnt.packs) / 10) * 10) }; return { glitter: P.glitter }; };
-G.canPull = function (p) { const c = G.packCost(p); return c.cash ? S.cash >= c.cash : S.glitter >= c.glitter; };
+G.codexOpen = () => G.stars() >= 1; // the card Codex opens at studio ★2
+G.packCost = function (p) { const P = D.PACKS.find(x => x.id === p); if (P.cash) return { cash: Math.min(5000, D.nice(P.cash * (1 + 0.25 * S.cnt.packs))) }; return { glitter: P.glitter }; };
+G.canPull = function (p) { if (!G.codexOpen()) return false; const c = G.packCost(p); return c.cash ? S.cash >= c.cash : S.glitter >= c.glitter; };
 G.pull = function (p) {
   if (!G.canPull(p)) return null;
   const P = D.PACKS.find(x => x.id === p); const c = G.packCost(p);
@@ -517,7 +536,7 @@ G.pull = function (p) {
     let rar = 0; const tot = D.RARITY.reduce((a, r) => a + r.w, 0); let r = Math.random() * tot;
     for (let k = 0; k < D.RARITY.length; k++) { r -= D.RARITY[k].w; if (r <= 0) { rar = k; break; } }
     if (P.min && i === P.cards - 1 && !out.some(o => o.r >= P.min)) rar = Math.max(rar, P.min);
-    const t = pick(D.TEACHERS); const v = D.VARIANTS.find(v => v.r === rar);
+    const t = pick(D.TEACHERS.filter(t => S.teachers[t.id].hired || G.stars() >= t.stars)); const v = D.VARIANTS.find(v => v.r === rar);
     const before = G.cardLv(t.id); const isNew = !(S.cards[t.id][v.id]);
     S.cards[t.id][v.id] = (S.cards[t.id][v.id] || 0) + 1;
     const after = G.cardLv(t.id);
@@ -539,11 +558,20 @@ function goalDone(id) {
     case 'teach': return S.cnt.classes >= 1;
     case 'smiles200': return S.smiles >= 200;
     case 'couch': return G.tier('couch') > 0;
-    case 'hire': return D.TEACHERS.filter(t => S.teachers[t.id].hired).length >= 3;
+    case 'hire': return S.teachers.noah.hired;
+    case 'hire3': return D.TEACHERS.filter(t => S.teachers[t.id].hired).length >= 3;
+    case 'floorA': return G.tier('marleyA') > 0;
+    case 'floorLobby': return G.tier('floorLobby') > 0;
+    case 'smiles150': return S.smiles >= 150;
+    case 'pack': return S.cnt.packs >= 1;
+    case 'classes5': return G.classCount() >= 5;
+    case 'classes10': return G.classCount() >= 10;
+    case 'studioB': return !!S.unlocked.studioB;
+    case 'master': return (S.cnt.mastered || 0) >= 1;
     case 'glitter': return G.tier('sign') >= 3;
     case 'maze': return S.cnt.mazes >= 1;
     case 'promote': return S.cnt.promos >= 1;
-    case 'addclass': return D.CLASSES.some(c => c.extra && S.classes[c.id].on);
+    case 'addclass': return G.classCount() >= 2;
     case 'show': return S.cnt.shows >= 1;
     case 'students15': return S.students.length >= 15;
     case 'smiles2000': return S.smiles >= 2000;
@@ -558,6 +586,19 @@ function goalCheck() {
   }
 }
 G.goalCheck = goalCheck;
+G.classCount = () => D.CLASSES.filter(c => S.classes[c.id].on).length;
+// the next few things you can unlock (shown on the clipboard and in Goals)
+G.unlockPath = function () {
+  const out = [];
+  const nextT = D.TEACHERS.filter(t => !S.teachers[t.id].hired).sort((a, b) => a.hire - b.hire)[0];
+  if (nextT) out.push({ i: '👩‍🏫', t: `Hire ${nextT.name}`, need: (G.stars() < nextT.stars ? `★${nextT.stars + 1} · ` : '') + '$' + fmt(nextT.hire), ok: G.stars() >= nextT.stars && S.cash >= nextT.hire });
+  const nextC = D.CLASSES.filter(c => !S.classes[c.id].on).sort((a, b) => (a.stars - b.stars) || (a.add - b.add) || (a.room > b.room ? 1 : -1))[0];
+  if (nextC) out.push({ i: '🗓️', t: `Add a class (${G.classCount()} on the schedule)`, need: (G.stars() < nextC.stars ? `★${nextC.stars + 1} · ` : '') + 'from $' + fmt(nextC.add), ok: G.stars() >= nextC.stars && S.cash >= nextC.add });
+  for (const r of ['lounge', 'studioB', 'storage']) if (!S.unlocked[r]) { const L = D.LOCKS[r]; out.push({ i: '🔓', t: D.ROOMS[r].name, need: (G.stars() < L.stars ? `★${L.stars + 1} · ` : '') + '$' + fmt(L.cost), ok: G.stars() >= L.stars && S.cash >= L.cost }); }
+  if (!G.codexOpen()) out.push({ i: '🃏', t: 'Teacher Card Codex', need: '★2 (150 smiles)', ok: false });
+  const d = G.showDef(); out.push({ i: '🎭', t: `Show: ${d.name} (${d.i + 1}/${d.n})`, need: d.next ? `★★ show adds ${d.next.n}` : 'full show! ★★ starts the next season', ok: false });
+  return out;
+};
 function unlockAch(id) { if (S.ach[id]) return; S.ach[id] = S.dayN; S.glitter += 2; const a = D.ACH.find(x => x.id === id); toast(`🏆 ${a.i} ${a.t}! +2 glitter`, 'ach'); emit('ach', a); }
 G.unlockAch = unlockAch;
 function achCheck() {
@@ -632,7 +673,7 @@ G.tick = function (dt) {
     // applicants
     if (!broken('sign') || Math.random() < 0.2) {
       const e = G.eff();
-      const rate = (1 / 75) * (1 + 0.05 * e.curb + 0.03 * e.comfort + 0.05 * e.reg + 0.12 * G.stars()) * (S.applicants.length < 2 ? 1.4 : 1);
+      const rate = (1 / 300) * Math.min(2.5, 1 + 0.03 * e.curb + 0.02 * e.comfort + 0.03 * e.reg + 0.1 * G.stars()) * (S.applicants.length < 2 ? 1.4 : 1); // slower, capped growth
       if (S.applicants.length < 5 && Math.random() < rate * step) newApplicant();
     }
     S.applicants.forEach(a => a.exp -= step);
@@ -662,11 +703,11 @@ G.load = function () {
   let raw = null; try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { }
   if (!raw) return false;
   try {
-    const s = JSON.parse(raw); if (!s || s.v !== 1) return false;
+    const s = JSON.parse(raw); if (!s || s.v !== 2) return false;
     const f = fresh();
     for (const k in f) if (!(k in s)) s[k] = f[k];
     D.ITEMS.forEach(it => { if (!(it.id in s.build)) s.build[it.id] = it.start || 0; });
-    D.CLASSES.forEach(c => { if (!s.classes[c.id]) s.classes[c.id] = { teacher: null, on: !c.extra }; });
+    D.CLASSES.forEach(c => { if (!s.classes[c.id]) s.classes[c.id] = { teacher: null, on: !!c.starter }; });
     D.TEACHERS.forEach(t => { if (!s.teachers[t.id]) s.teachers[t.id] = { hired: false, energy: 100 }; if (!s.cards[t.id]) s.cards[t.id] = {}; });
     S = G.S = s; G.chars = []; G.fx = [];
     // restart the current day's sessions cleanly (people are not saved)
@@ -679,7 +720,7 @@ G.offline = function () {
   const away = Math.min(8 * 3600, (Date.now() - (S.lastSave || Date.now())) / 1000);
   if (away < 90) return null;
   const rate = Math.max(S.rate10, 5 + S.students.length * 0.6);
-  const earned = Math.round(away / 10 * rate * 0.2 * (1 + 0.15 * G.eff().idle));
+  const earned = Math.round(away / 10 * rate * 0.2 * (1 + 0.15 * G.eff().idle) / 5) * 5;
   if (earned <= 0) return null;
   S.cash += earned; save(); return { away, earned };
 };
