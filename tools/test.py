@@ -157,14 +157,15 @@ def core(pg, tag, shots=True):
       const path=[]; let k=key(mz.cols-1,mz.rows-1); while(prev[k]){const [x,y,d]=prev[k]; path.unshift(d); k=key(x,y);} window.__mzPath=path; })()""")
     # visit the first surprise then the exit (portals can move you, so replan as we go)
     pg.evaluate("""(()=>{ const st=VM.state(); const it=st.items.find(i=>!i.got)||st.items[0]; const c=st.mz.at(it.x,it.y); const D=[[0,-1],[1,0],[0,1],[-1,0]]; const d=[0,1,2,3].find(d=>!c.w[d]); st.p.x=it.x+D[d][0]; st.p.y=it.y+D[d][1]; VM.move((d+2)%4); })()""")
-    for _ in range(60):
+    for _ in range(250):
         done = pg.evaluate("""(()=>{ const st=VM.state(); if(!st||st.done) return true; const mz=st.mz; const key=(x,y)=>x+','+y; const prev={}; const q=[[st.p.x,st.p.y]]; prev[key(st.p.x,st.p.y)]=null;
           while(q.length){const [x,y]=q.shift(); if(x===mz.cols-1&&y===mz.rows-1)break; const c=mz.at(x,y); [[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]].forEach(([dx,dy,d])=>{ if(c.w[d])return; const k=key(x+dx,y+dy); if(k in prev)return; prev[k]=[x,y,d]; q.push([x+dx,y+dy]); });}
           let k=key(mz.cols-1,mz.rows-1); let first=null; while(prev[k]){const [x,y,d]=prev[k]; first=d; k=key(x,y);} if(first!=null) VM.move(first); return false; })()""")
         if done: break
     pg.wait_for_timeout(200)
     if shots: pg.screenshot(path=os.path.join(SHOTS, f'{tag}-09-maze.png'))
-    pg.wait_for_timeout(2800)
+    try: pg.wait_for_function("VG.S.cnt.mazes>=1", timeout=8000)
+    except Exception: pass
     rec(f'{tag}: walking out of the maze finishes it with surprises found', pg.evaluate("VG.S.cnt.mazes>=1 && VG.S.cnt.surprises>=1 && !!VG.S.ach.maze1"), pg.evaluate("[VG.S.cnt, VG.S.ach]"))
     # season + show
     d0 = pg.evaluate("VG.showDef()")
