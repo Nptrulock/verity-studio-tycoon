@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Verity Tycoon">
+<meta name="theme-color" content="#5b2a8c">
+<title>Verity Ballet Studio Tycoon</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="top">
+    <div class="pill lvl" id="lvlPill"><span class="star">★</span><b id="lvl">1</b></div>
+    <div class="pill" id="cashPill"><span>💵</span><b id="cash">0</b></div>
+    <div class="pill" id="smilePill"><span>😊</span><b id="smiles">0</b></div>
+    <div class="pill" id="glitPill"><span>✨</span><b id="glitter">0</b></div>
+    <div class="pill rate"><b id="rate">$0</b><small>/10s</small></div>
+    <div class="pill" id="dancerPill"><span>🩰</span><b id="dancers">0</b></div>
+    <div class="clock" id="clockPill"><span id="sun">☀️</span><div><b id="clock">Mon 1:30 PM</b><small id="season">Nutcracker Season</small></div></div>
+    <div class="speed" id="speed"><button data-s="0">⏸</button><button data-s="1" class="on">▶</button><button data-s="2">▶▶</button><button data-s="4">▶▶▶</button></div>
+  </div>
+  <div id="left">
+    <div id="alerts"></div>
+  </div>
+  <div id="right">
+    <button class="round" id="bShow" title="Season & Show">🎭<i id="showDot"></i></button>
+    <button class="round" id="bMaze" title="Costume Maze">🧥</button>
+    <button class="round" id="bCodex" title="Teacher Cards">🃏</button>
+    <button class="round" id="bAch" title="Achievements">🏆</button>
+    <button class="round" id="bSet" title="Settings">⚙️</button>
+  </div>
+  <div id="banner" class="hide"></div>
+  <div id="bottom">
+    <button class="sq" id="bBuild"><span>🔨</span>Build</button>
+    <button class="sq" id="bClasses"><span>🗓️</span>Classes</button>
+    <button class="sq" id="bDancers"><span>🩰</span>Dancers<i id="appDot"></i></button>
+    <button class="sq" id="bTeachers"><span>👩‍🏫</span>Teachers</button>
+  </div>
+  <button id="clip" title="Goals"><span>📋</span><div id="goalText">Goals</div></button>
+  <div id="pop" class="hide"></div>
+  <div id="sheetWrap" class="hide"><div id="sheet"><button class="x" id="sheetX">✕</button><div id="sheetBody"></div></div></div>
+  <div id="over" class="hide"></div>
+  <div id="toasts"></div>
+  <div id="title">
+    <div class="tcard">
+      <img src="img/logo.png" alt="" class="tlogo">
+      <h1>Verity Ballet<br><span>Studio Tycoon</span></h1>
+      <p class="sub">Run the studio at 2173 W Main St, Lowell. Register dancers, schedule classes, keep the coffee machine alive, and fill the room with smiles.</p>
+      <div class="ba"><div class="b4">🏚️<small>empty suite</small></div><div class="arr">➜</div><div class="af">🩰✨<small>Verity Ballet</small></div></div>
+      <button id="play" class="big">Play</button>
+      <p class="fine">Made for Verity dancers. No ads, no timers, no real money. Students are made-up characters.</p>
+      <p class="fine" id="buildv"></p>
+    </div>
+  </div>
+  <div id="portrait"><div>🔄<p>Turn your device sideways to run the studio!</p></div></div>
+</div>
+<script src="version.js"></script>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/maze.js"></script>
+<script src="js/show.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
