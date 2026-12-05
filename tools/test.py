@@ -277,6 +277,53 @@ def econ(pg, tag):
     rec(f'{tag}: progression is slower (most dancers still Levels I-III after 2 weeks, cash well under $100K)', med <= 3 and out['cash'] < 100000, {'median_lv': med, 'cash': out['cash']})
     rec(f'{tag}: auto-play had no errors', not errs, errs)
 
+PINCH = """(f) => { const cv=document.getElementById('cv'); const cx=innerWidth/2, cy=innerHeight/2; let d=150;
+  const ev=(t,id,x,y)=>cv.dispatchEvent(new PointerEvent(t,{pointerId:id,clientX:x,clientY:y,bubbles:true,pointerType:'touch',isPrimary:id===11}));
+  ev('pointerdown',11,cx-d,cy); ev('pointerdown',12,cx+d,cy);
+  for(let i=1;i<=10;i++){ const dd=d*Math.pow(f,i/10); ev('pointermove',11,cx-dd,cy); ev('pointermove',12,cx+dd,cy); }
+  const dd=d*f; ev('pointerup',11,cx-dd,cy); ev('pointerup',12,cx+dd,cy); return VUI.cam.z; }"""
+STALE = """(()=>{const c=document.getElementById('cv'); const W=c.clientWidth,H=c.clientHeight; Object.defineProperty(c,'clientWidth',{configurable:true,get:()=>W}); Object.defineProperty(c,'clientHeight',{configurable:true,get:()=>H}); window.__unstale=()=>{delete c.clientWidth; delete c.clientHeight}})()"""
+def viewport(pg, tag, w, h):
+    """The iPhone 'stretchy glitch': canvas bitmap must always match its CSS box (uniform scale) and fill the visible screen."""
+    errs = []; watch(pg, errs); boot(pg)
+    def info(): return pg.evaluate("VUI.canvasInfo()")
+    def uniform(i): sx, sy = i['bw'] / i['cw'], i['bh'] / i['ch']; return abs(sx - sy) < 0.02 and abs(sx - i['dpr']) < 0.02
+    def fills(): return pg.evaluate("(()=>{const a=document.getElementById('app').getBoundingClientRect(), c=document.getElementById('cv').getBoundingClientRect(); const vh=window.visualViewport?visualViewport.height:innerHeight; return Math.abs(a.bottom-vh)<1.5 && Math.abs(c.bottom-vh)<1.5 && c.top<=0.5 && Math.abs(c.width-innerWidth)<1.5})()")
+    i = info(); rec(f'{tag}: canvas aspect matches its CSS box at boot (uniform scale)', uniform(i), i)
+    rec(f'{tag}: canvas fills the visible viewport (no blank strip)', fills(), i)
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-01-default.png'))
+    # rotate to landscape and back, with iOS-style stale sizes reported during the resize events
+    for vw, vh in ((h, w), (w, h)):
+        pg.evaluate(STALE); pg.set_viewport_size({'width': vw, 'height': vh}); pg.wait_for_timeout(250); pg.evaluate("window.__unstale()"); pg.wait_for_timeout(700)
+        i = info(); rec(f'{tag}: uniform scale after rotating to {vw}x{vh} with stale resize sizes', uniform(i) and i['cw'] == vw, i)
+    rec(f'{tag}: still fills the viewport after rotating back', fills(), info())
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-02-after-rotate.png'))
+    # toolbar collapse style: viewport height change only
+    pg.set_viewport_size({'width': w, 'height': h - 60}); pg.wait_for_timeout(500); i = info()
+    rec(f'{tag}: uniform + filled after the visible height shrinks (toolbar)', uniform(i) and fills(), i)
+    pg.set_viewport_size({'width': w, 'height': h}); pg.wait_for_timeout(500)
+    # a bitmap left at the wrong size gets corrected on the next frame
+    pg.evaluate("(()=>{const c=document.getElementById('cv'); c.width=1688; c.height=780})()"); pg.wait_for_timeout(300); i = info()
+    rec(f'{tag}: a stale canvas bitmap is corrected within a frame', uniform(i), i)
+    # pinch all the way out
+    cdp = pg.context.new_cdp_session(pg)  # real two-finger touch pinch-out
+    for _ in range(4):
+        cx, cy = w / 2, h / 2; d0 = 150
+        pts = lambda d: [{'x': cx - d, 'y': cy, 'id': 1}, {'x': cx + d, 'y': cy, 'id': 2}]
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(d0)})
+        for k in range(1, 11): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(d0 * 0.3 ** (k / 10))})
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(60)
+    pg.wait_for_timeout(300); i = info(); zmin = pg.evaluate("VUI.zMin()")
+    rec(f'{tag}: pinching out stops at a readable floor (z >= 0.75) with uniform scale', abs(i['z'] - zmin) < 1e-6 and zmin >= 0.75 and uniform(i), {'z': i['z'], 'zMin': zmin})
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-03-pinched-out.png'))
+    for _ in range(3): pg.click('#zOut')
+    pg.wait_for_timeout(200); rec(f'{tag}: the - button also stops at the floor', abs(pg.evaluate("VUI.cam.z") - zmin) < 1e-6)
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-04-zoomed-out-max.png'))
+    pg.click('#zFit'); pg.wait_for_timeout(300); i = info()
+    rec(f'{tag}: recenter returns to the default close-up view, uniform scale', i['z'] >= 1.3 and uniform(i), i)
+    pg.screenshot(path=os.path.join(SHOTS, f'{tag}-05-recentered.png'))
+    rec(f'{tag}: no page errors', not errs, errs)
+
 with sync_playwright() as p:
     chrome = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--autoplay-policy=no-user-gesture-required'])
     ctx = chrome.new_context(viewport={'width': 768, 'height': 1024}, device_scale_factor=2, user_agent=IPAD_UA, has_touch=False)
@@ -289,6 +336,9 @@ with sync_playwright() as p:
     run(ctx, core, 'ipad-landscape', shots=False); run(ctx, hud, 'ipad landscape', 'ipad-landscape-hud.png'); ctx.close()
     ctx = chrome.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=3, is_mobile=True, has_touch=True)
     run(ctx, hud, 'iphone landscape', 'iphone-landscape.png'); ctx.close()
+    for w, h in ((390, 844), (393, 852), (430, 932)):
+        ctx = chrome.new_context(viewport={'width': w, 'height': h}, device_scale_factor=3, is_mobile=True, has_touch=True)
+        run(ctx, viewport, f'iphone-{w}x{h}', w, h); ctx.close()
     chrome.close()
     try:
         wk = p.webkit.launch()

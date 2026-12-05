@@ -12,11 +12,29 @@ UI.fmtTime = fmtTime;
 
 // ---------- canvas & camera ----------
 let W = 0, H = 0, dpr = 1;
-function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
-window.addEventListener('resize', () => { resize(); clampCam(); });
+// Keep the canvas backing store in lock-step with its CSS box. iOS Safari fires resize/orientationchange
+// before the new size settles, which left a landscape-shaped bitmap stretched into a portrait box
+// (squashed sideways, stretched tall). So: size #app to the visible viewport, and re-check every frame.
+const appEl = $('app');
+function fitApp() { const vv = window.visualViewport; const h = Math.round(vv && vv.height > 0 ? vv.height : window.innerHeight); if (h > 0 && appEl.style.height !== h + 'px') appEl.style.height = h + 'px'; }
+function resize() {
+  fitApp();
+  dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
+  const bw = Math.max(1, Math.round(W * dpr)), bh = Math.max(1, Math.round(H * dpr));
+  if (cv.width !== bw) cv.width = bw; if (cv.height !== bh) cv.height = bh;
+  if (UI.cam && W && H) { UI.cam.z = Math.max(zMin(), Math.min(zMax(), UI.cam.z)); clampCam(); }
+}
+UI.resize = resize;
+function sizeStale() { return cv.clientWidth !== W || cv.clientHeight !== H || cv.width !== Math.max(1, Math.round(W * dpr)) || cv.height !== Math.max(1, Math.round(H * dpr)) || Math.min(2, window.devicePixelRatio || 1) !== dpr; }
+UI.canvasInfo = () => ({ bw: cv.width, bh: cv.height, cw: cv.clientWidth, ch: cv.clientHeight, dpr, W, H, z: UI.cam.z, appH: appEl.clientHeight, vh: window.visualViewport ? window.visualViewport.height : innerHeight });
+const later = () => { resize(); setTimeout(resize, 120); setTimeout(resize, 450); };
+window.addEventListener('resize', later);
+window.addEventListener('orientationchange', later);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', later);
+if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(cv);
 const WB = (() => { const E = window.VL.EXTENT; const pts = [[E.x0, E.y0], [E.x1, E.y0], [E.x1, E.y1], [E.x0, E.y1]].map(p => A.iso(p[0], p[1], 0)); return { x0: Math.min(...pts.map(p => p[0])) - 20, x1: Math.max(...pts.map(p => p[0])) + 20, y0: Math.min(...pts.map(p => p[1])) - E.top, y1: Math.max(...pts.map(p => p[1])) + 20 }; })(); // world bounds (px at z=1), from the layout
 // camera: portrait-first. Default zoom shows a room or two; you can pinch / wheel / +- out to the whole building.
-const zMin = () => Math.min(W / (WB.x1 - WB.x0), H / (WB.y1 - WB.y0)) * 0.98;
+const zMin = () => Math.max(0.75, Math.min(W / (WB.x1 - WB.x0), H / (WB.y1 - WB.y0)) * 0.98); // never so far out that labels turn to dust
 const zMax = () => 3.2;
 UI.zMin = zMin;
 function fitCam(sh) { const F = window.VL.CAM; const z = Math.max(F.zoom[0], Math.min(F.zoom[1], Math.min(W, H * 0.85) / F.fitW)); UI.cam.z = Math.max(zMin(), Math.min(zMax(), z)); const c = A.iso(F.center[0], F.center[1]); UI.cam.x = W / 2 - c[0] * UI.cam.z; UI.cam.y = H * 0.52 - c[1] * UI.cam.z; clampCam(); }
@@ -38,7 +56,7 @@ function buildCache() {
 let spotMarks = [];
 UI.marks = () => spotMarks;
 const ptrs = new Map(); let drag = null, pinch = null, moved = false;
-cv.addEventListener('pointerdown', e => { SND.unlock(); cv.setPointerCapture && cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = false; if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: UI.cam.x, cy: UI.cam.y }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: UI.cam.z, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, cx: UI.cam.x, cy: UI.cam.y }; drag = null; } });
+cv.addEventListener('pointerdown', e => { SND.unlock(); try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = false; if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: UI.cam.x, cy: UI.cam.y }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: UI.cam.z, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, cx: UI.cam.x, cy: UI.cam.y }; drag = null; } });
 cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt(pinch.mx, pinch.my, pinch.z * d / pinch.d, pinch); moved = true; return; }
   if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 8) moved = true; if (moved) { UI.cam.x = drag.cx + dx; UI.cam.y = drag.cy + dy; clampCam(); hidePop(); } } });
@@ -365,6 +383,7 @@ let last = performance.now(), hudT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const S = G.S;
+  if (sizeStale()) resize();
   if (S && UI.started) {
     if (!UI.overlay) G.tick(dt);
     if (S.showReady && S.showWait > 30 && !UI.overlay) startShow();
